@@ -1,0 +1,308 @@
+/*
+ * Menu themes, selected by #menu[data-theme]. Theme ids match
+ * internal/state/menu.go. "classic" is the base style in display.css.
+ *
+ * Fonts are bundled (Latin only), so the panel needs no internet for them.
+ * Like display.css, this has to run on an old Chromium: no flex gap, inset,
+ * clamp() or nesting.
+ */
+
+@import '@fontsource/playfair-display/latin-700.css';
+@import '@fontsource/playfair-display/latin-700-italic.css';
+@import '@fontsource/cormorant-garamond/latin-400.css';
+@import '@fontsource/cormorant-garamond/latin-400-italic.css';
+@import '@fontsource/cormorant-garamond/latin-600.css';
+@import '@fontsource/caveat/latin-400.css';
+@import '@fontsource/caveat/latin-700.css';
+@import '@fontsource/lobster/latin-400.css';
+@import '@fontsource/bebas-neue/latin-400.css';
+
+/* A frame drawn over the tile, used by the framed themes. */
+#menu::after {
+  content: none;
+  position: absolute;
+  top: 2.2vmin;
+  right: 2.2vmin;
+  bottom: 2.2vmin;
+  left: 2.2vmin;
+  pointer-events: none;
+}
+
+/* Centered themes also center the text vertically when it is short. The
+   auto margins collapse when it overflows, so fitting still works. */
+#menu[data-theme='bistro'] #menu-content,
+#menu[data-theme='noir'] #menu-content {
+  margin: auto 0;
+}
+
+/* ---- Bistro: cream paper, oxblood ink, a double-ruled frame ---- */
+
+#menu[data-theme='bistro'] {
+  --m-text: #2a2018;
+  --m-dim: #6f5f4c;
+  --m-accent: #8a2c22;
+  --m-line: #c7b592;
+  --m-pad: 6.5vmin;
+  background: #f3ead6 radial-gradient(ellipse at center, #f9f2e2 0%, #eee1c6 100%);
+  text-align: center;
+}
+#menu[data-theme='bistro']::after {
+  content: '';
+  border: 0.7vmin double var(--m-accent);
+}
+#menu[data-theme='bistro'] .shot {
+  border-radius: 0;
+  box-shadow: 0 0 0 1px var(--m-accent);
+}
+#menu[data-theme='bistro'] .menu-title {
+  color: var(--m-accent);
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: calc(7.4vmin * var(--scale));
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+#menu[data-theme='bistro'] .menu-heading {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: calc(2.6vmin * var(--scale));
+  font-weight: 700;
+  letter-spacing: 0.26em;
+}
+#menu[data-theme='bistro'] .menu-heading::before,
+#menu[data-theme='bistro'] .menu-heading::after {
+  content: '';
+  flex: 1 1 0;
+  height: 1px;
+  background: var(--m-line);
+}
+#menu[data-theme='bistro'] .menu-heading::before {
+  margin-right: 2.4vmin;
+}
+#menu[data-theme='bistro'] .menu-heading::after {
+  margin-left: 2.4vmin;
+}
+#menu[data-theme='bistro'] .menu-name {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: calc(5vmin * var(--scale));
+  font-weight: 600;
+  line-height: 1.15;
+}
+#menu[data-theme='bistro'] .menu-note {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: calc(3.5vmin * var(--scale));
+  font-style: italic;
+}
+
+/* ---- Noir: black and gold, wide-set capitals ---- */
+
+#menu[data-theme='noir'] {
+  --m-bg: #0a0a0b;
+  --m-text: #ebe5d6;
+  --m-dim: #9c937f;
+  --m-accent: #c8a45a;
+  --m-line: #3a3223;
+  --m-pad: 6.5vmin;
+  text-align: center;
+}
+#menu[data-theme='noir']::after {
+  content: '';
+  border: 1px solid rgba(200, 164, 90, 0.6);
+}
+#menu[data-theme='noir'] .shot {
+  border-radius: 0;
+  box-shadow: 0 0 0 1px rgba(200, 164, 90, 0.6);
+}
+#menu[data-theme='noir'] .menu-title {
+  margin-bottom: calc(4vmin * var(--scale));
+  /* Letter-spacing trails the last letter; pad the left to stay centered. */
+  padding-left: 0.34em;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: calc(5.4vmin * var(--scale));
+  font-weight: 400;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+}
+#menu[data-theme='noir'] .menu-title::after {
+  content: '';
+  display: block;
+  width: 14vmin;
+  height: 1px;
+  margin: calc(2.6vmin * var(--scale)) auto 0;
+  background: var(--m-accent);
+}
+#menu[data-theme='noir'] .menu-section {
+  margin-bottom: calc(4.4vmin * var(--scale));
+}
+#menu[data-theme='noir'] .menu-section:last-child {
+  margin-bottom: 0;
+}
+#menu[data-theme='noir'] .menu-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0 0 0.3em;
+  border: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: calc(2.5vmin * var(--scale));
+  font-weight: 600;
+  letter-spacing: 0.3em;
+}
+/* Small gold diamonds either side of the heading. */
+#menu[data-theme='noir'] .menu-heading::before,
+#menu[data-theme='noir'] .menu-heading::after {
+  content: '';
+  width: 0.9vmin;
+  height: 0.9vmin;
+  background: var(--m-accent);
+  transform: rotate(45deg);
+}
+#menu[data-theme='noir'] .menu-heading::before {
+  margin-right: 2.2vmin;
+}
+#menu[data-theme='noir'] .menu-heading::after {
+  margin-left: calc(2.2vmin - 0.3em);
+}
+#menu[data-theme='noir'] .menu-name {
+  padding-left: 0.14em;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: calc(3.7vmin * var(--scale));
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+#menu[data-theme='noir'] .menu-note {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: calc(3.3vmin * var(--scale));
+  font-style: italic;
+}
+
+/* ---- Chalkboard: handwriting on slate, in a wooden frame ---- */
+
+#menu[data-theme='chalkboard'] {
+  --m-text: #f2efe4;
+  --m-dim: #b7c1b6;
+  --m-accent: #f3d568;
+  --m-line: rgba(242, 239, 228, 0.35);
+  --m-pad: 6.5vmin;
+  background: #22302c radial-gradient(ellipse at 30% 20%, #2e403a 0%, #1a2522 100%);
+}
+#menu[data-theme='chalkboard']::after {
+  content: '';
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border: 1.8vmin solid #7a5533;
+  box-shadow: inset 0 0 0 0.3vmin #4f3620, inset 0 0 3vmin rgba(0, 0, 0, 0.5);
+}
+#menu[data-theme='chalkboard'] .shot {
+  border-radius: 0.6vmin;
+  box-shadow: 0 0 0 0.5vmin rgba(242, 239, 228, 0.85);
+}
+#menu[data-theme='chalkboard'] #menu-gallery {
+  grid-gap: 2.2vmin;
+}
+#menu[data-theme='chalkboard'] .menu-title {
+  font-family: 'Caveat', 'Comic Sans MS', cursive;
+  font-size: calc(9.5vmin * var(--scale));
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+  transform: rotate(-1.5deg);
+  transform-origin: left center;
+}
+#menu[data-theme='chalkboard'] .menu-heading {
+  display: inline-block;
+  padding-bottom: calc(0.4vmin * var(--scale));
+  border-bottom: 0.4vmin dashed var(--m-accent);
+  font-family: 'Caveat', 'Comic Sans MS', cursive;
+  font-size: calc(5.2vmin * var(--scale));
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.1;
+  text-transform: none;
+}
+#menu[data-theme='chalkboard'] .menu-item {
+  padding: calc(0.8vmin * var(--scale)) 0;
+}
+#menu[data-theme='chalkboard'] .menu-name {
+  font-family: 'Caveat', 'Comic Sans MS', cursive;
+  font-size: calc(5.8vmin * var(--scale));
+  font-weight: 700;
+  line-height: 1.1;
+}
+#menu[data-theme='chalkboard'] .menu-note {
+  margin-top: 0;
+  font-family: 'Caveat', 'Comic Sans MS', cursive;
+  font-size: calc(4.2vmin * var(--scale));
+  line-height: 1.1;
+}
+
+/* ---- Diner: cream, red and navy, with checkerboard trim ---- */
+
+#menu[data-theme='diner'] {
+  --m-bg: #fbf2dc;
+  --m-text: #1c2a3c;
+  --m-dim: #5a6577;
+  --m-accent: #d4372c;
+  --m-line: #e3d4b0;
+  --m-pad: 6vmin;
+}
+#menu[data-theme='diner']::before,
+#menu[data-theme='diner']::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  height: 2.4vmin;
+  background: repeating-linear-gradient(90deg, #d4372c 0, #d4372c 2.4vmin, #fbf2dc 2.4vmin, #fbf2dc 4.8vmin);
+}
+#menu[data-theme='diner']::after {
+  top: auto;
+  bottom: 0;
+  background-position: 2.4vmin 0;
+}
+#menu[data-theme='diner'] .shot {
+  border: 0.7vmin solid #1c2a3c;
+  border-radius: 2vmin;
+}
+#menu[data-theme='diner'] .menu-title {
+  color: var(--m-accent);
+  font-family: 'Lobster', 'Brush Script MT', cursive;
+  font-size: calc(8.6vmin * var(--scale));
+  font-weight: 400;
+  letter-spacing: 0;
+  text-align: center;
+  text-shadow: 0.35vmin 0.35vmin 0 #1c2a3c;
+}
+#menu[data-theme='diner'] .menu-heading {
+  display: inline-block;
+  padding: calc(0.5vmin * var(--scale)) 2.4vmin calc(0.2vmin * var(--scale));
+  border: 0;
+  border-radius: 0.8vmin;
+  background: var(--m-accent);
+  color: #fbf2dc;
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: calc(3.9vmin * var(--scale));
+  font-weight: 400;
+  letter-spacing: 0.12em;
+}
+#menu[data-theme='diner'] .menu-item {
+  padding: calc(1vmin * var(--scale)) 0;
+}
+#menu[data-theme='diner'] .menu-name {
+  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-size: calc(5.2vmin * var(--scale));
+  letter-spacing: 0.04em;
+  line-height: 1.05;
+}
+#menu[data-theme='diner'] .menu-note {
+  margin-top: 0;
+  font-size: calc(2.9vmin * var(--scale));
+}

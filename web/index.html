@@ -5,14 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Kitchen Display</title>
     <link rel="stylesheet" href="/src/display.css" />
+    <link rel="stylesheet" href="/src/menu-themes.css" />
   </head>
   <body>
     <main id="stage" data-scene="photos">
       <section id="photos" class="widget">
         <iframe id="photos-frame" title="Photos" allow="autoplay; fullscreen"></iframe>
       </section>
-      <section id="menu" class="widget">
-        <div id="menu-body"></div>
+      <section id="menu" class="widget" data-theme="classic">
+        <div id="menu-gallery" hidden></div>
+        <div id="menu-body">
+          <div id="menu-content"></div>
+        </div>
       </section>
       <section id="weather" class="widget"></section>
     </main>

@@ -23,9 +23,17 @@ export interface MenuSection {
   items: MenuItem[]
 }
 
+export interface Theme {
+  id: string
+  label: string
+}
+
 export interface Menu {
   title: string
   text: string
+  theme: string
+  /** Remote URLs or /media/ paths of uploaded images. */
+  images: string[]
   sections: MenuSection[]
 }
 
@@ -49,6 +57,7 @@ export interface State {
   build: string
   immichFrameUrl: string
   scenes: Scene[]
+  menuThemes: Theme[]
   scene: string
   base: string
   override: Override | null

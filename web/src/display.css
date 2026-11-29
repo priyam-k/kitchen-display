@@ -62,7 +62,7 @@ body {
   height: 55vh;
 }
 #stage[data-scene='photos-menu'] #menu {
-  display: block;
+  display: flex;
   flex: 1 1 0;
 }
 
@@ -71,7 +71,7 @@ body {
   height: 45vh;
 }
 #stage[data-scene='board'] #menu {
-  display: block;
+  display: flex;
   flex: 1 1 0;
 }
 #stage[data-scene='board'] #weather {
@@ -79,7 +79,7 @@ body {
 }
 
 #stage[data-scene='menu'] #menu {
-  display: block;
+  display: flex;
   flex: 1 1 0;
 }
 #stage[data-scene='menu'] #weather {
@@ -96,16 +96,118 @@ body {
   background: #000;
 }
 
-/* Menu */
+/* Menu: an optional image gallery above the text. This is the structure and
+   the default ("classic") look; the other themes are in menu-themes.css.
+   Text sizes multiply by --scale, which display.ts lowers until the text
+   fits. */
 
 #menu {
   --scale: 1;
-  background: var(--bg);
+  --m-bg: var(--bg);
+  --m-text: var(--text);
+  --m-dim: var(--dim);
+  --m-accent: var(--accent);
+  --m-line: var(--line);
+  --m-pad: 5vmin;
+  position: relative;
+  flex-direction: column;
   min-height: 0;
+  background: var(--m-bg);
+  color: var(--m-text);
+}
+
+/* The gallery and the text share the tile's height by ratio. The layout
+   depends on how many images there are: one is a banner, two sit side by
+   side, and from three up the first is the large one. */
+
+#menu-gallery {
+  display: grid;
+  flex: 30 1 0;
+  min-height: 0;
+  padding: var(--m-pad) var(--m-pad) 0;
+  grid-gap: 1.2vmin;
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+}
+#menu-gallery[hidden] {
+  display: none;
+}
+#menu-gallery ~ #menu-body {
+  flex: 70 1 0;
+}
+
+#menu-gallery[data-count='2'] {
+  grid-template-columns: 1fr 1fr;
+}
+#menu-gallery[data-count='3'],
+#menu-gallery[data-count='4'],
+#menu-gallery[data-count='5'],
+#menu-gallery[data-count='6'] {
+  flex-grow: 38;
+  grid-template-rows: 1fr 1fr;
+}
+#menu-gallery[data-count='3'] ~ #menu-body,
+#menu-gallery[data-count='4'] ~ #menu-body,
+#menu-gallery[data-count='5'] ~ #menu-body,
+#menu-gallery[data-count='6'] ~ #menu-body {
+  flex-grow: 62;
+}
+#menu-gallery[data-count='3'] {
+  grid-template-columns: 2fr 1fr;
+}
+#menu-gallery[data-count='4'],
+#menu-gallery[data-count='5'] {
+  grid-template-columns: 2fr 1fr 1fr;
+}
+#menu-gallery[data-count='6'] {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+#menu-gallery[data-count='3'] .shot:first-child,
+#menu-gallery[data-count='4'] .shot:first-child,
+#menu-gallery[data-count='5'] .shot:first-child {
+  grid-row: 1 / span 2;
+}
+#menu-gallery[data-count='4'] .shot:nth-child(2) {
+  grid-column: 2 / span 2;
+}
+
+/* Last resort for a long menu: display.ts adds .compact to give the text
+   more of the tile. */
+#menu.compact #menu-gallery {
+  flex-grow: 20;
+}
+#menu.compact #menu-gallery ~ #menu-body {
+  flex-grow: 80;
+}
+
+.shot {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 1.2vmin;
+  background: var(--m-line);
+}
+.shot img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 #menu-body {
-  padding: calc(5vmin * var(--scale)) 6vmin;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: calc(4.5vmin * var(--scale)) calc(var(--m-pad) + 1vmin);
+}
+
+#menu-content {
+  flex: none;
 }
 
 .menu-title {
@@ -116,18 +218,30 @@ body {
   line-height: 1.1;
 }
 
-.menu-section {
-  margin-top: calc(3.6vmin * var(--scale));
+/* When the text is too long for one column at a readable size, display.ts
+   adds .two-col and the sections flow into two. */
+#menu.two-col .menu-sections {
+  -webkit-column-count: 2;
+  column-count: 2;
+  -webkit-column-gap: 5vmin;
+  column-gap: 5vmin;
 }
-.menu-section:first-child {
-  margin-top: 0;
+
+.menu-section {
+  margin-bottom: calc(3.6vmin * var(--scale));
+  -webkit-column-break-inside: avoid;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+.menu-section:last-child {
+  margin-bottom: 0;
 }
 
 .menu-heading {
   margin: 0 0 calc(1.2vmin * var(--scale));
   padding-bottom: calc(1vmin * var(--scale));
-  border-bottom: 1px solid var(--line);
-  color: var(--accent);
+  border-bottom: 1px solid var(--m-line);
+  color: var(--m-accent);
   font-size: calc(2.7vmin * var(--scale));
   font-weight: 600;
   letter-spacing: 0.14em;
@@ -145,15 +259,15 @@ body {
 
 .menu-note {
   margin-top: calc(0.4vmin * var(--scale));
-  color: var(--dim);
+  color: var(--m-dim);
   font-size: calc(2.9vmin * var(--scale));
   line-height: 1.25;
 }
 
 .menu-empty {
   margin: 0;
-  color: var(--dim);
-  font-size: 3.4vmin;
+  color: var(--m-dim);
+  font-size: calc(3.4vmin * var(--scale));
 }
 
 /* Weather: a strip with current conditions on the left and the next three

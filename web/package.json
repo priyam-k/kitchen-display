@@ -8,6 +8,11 @@
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@fontsource/bebas-neue": "^5.3.0",
+    "@fontsource/caveat": "^5.3.0",
+    "@fontsource/cormorant-garamond": "^5.3.0",
+    "@fontsource/lobster": "^5.3.0",
+    "@fontsource/playfair-display": "^5.3.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
   }
