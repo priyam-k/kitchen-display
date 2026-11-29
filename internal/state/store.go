@@ -1,0 +1,228 @@
+// Package state owns everything the display shows: the active scene, the
+// menu, and the latest weather. It persists the durable parts to a JSON file
+// and notifies subscribers on every change.
+package state
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"kitchen-display/internal/weather"
+)
+
+var ErrUnknownScene = errors.New("unknown scene")
+
+// Override temporarily replaces the base scene. A nil ExpiresAt means it
+// stays until cleared.
+type Override struct {
+	Scene     string     `json:"scene"`
+	Source    string     `json:"source,omitempty"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+}
+
+// Snapshot is a consistent copy of the state, safe to serialize.
+type Snapshot struct {
+	Scene    string          `json:"scene"` // what the display should show now
+	Base     string          `json:"base"`
+	Override *Override       `json:"override"`
+	Menu     Menu            `json:"menu"`
+	Weather  *weather.Report `json:"weather"`
+}
+
+// persisted is the on-disk shape. Weather is deliberately not saved.
+type persisted struct {
+	Base      string    `json:"base"`
+	Override  *Override `json:"override,omitempty"`
+	MenuTitle string    `json:"menuTitle"`
+	MenuText  string    `json:"menuText"`
+}
+
+type Store struct {
+	mu      sync.Mutex
+	path    string
+	p       persisted
+	weather *weather.Report
+	timer   *time.Timer
+	subs    map[chan struct{}]struct{}
+}
+
+// Open loads the state file at path, creating defaults if it doesn't exist.
+func Open(path string) (*Store, error) {
+	s := &Store{
+		path: path,
+		p:    persisted{Base: DefaultScene, MenuTitle: "Menu"},
+		subs: map[chan struct{}]struct{}{},
+	}
+	data, err := os.ReadFile(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		// first run
+	case err != nil:
+		return nil, err
+	default:
+		if err := json.Unmarshal(data, &s.p); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	if !ValidScene(s.p.Base) {
+		s.p.Base = DefaultScene
+	}
+	if o := s.p.Override; o != nil {
+		expired := o.ExpiresAt != nil && !o.ExpiresAt.After(time.Now())
+		if expired || !ValidScene(o.Scene) {
+			s.p.Override = nil
+		}
+	}
+	s.mu.Lock()
+	s.scheduleExpiryLocked()
+	s.mu.Unlock()
+	return s, nil
+}
+
+func (s *Store) Snapshot() Snapshot {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	snap := Snapshot{
+		Scene: s.p.Base,
+		Base:  s.p.Base,
+		Menu: Menu{
+			Title:    s.p.MenuTitle,
+			Text:     s.p.MenuText,
+			Sections: ParseMenu(s.p.MenuText),
+		},
+		Weather: s.weather,
+	}
+	if o := s.p.Override; o != nil {
+		c := *o
+		snap.Override = &c
+		snap.Scene = c.Scene
+	}
+	return snap
+}
+
+func (s *Store) SetBase(scene string) error {
+	if !ValidScene(scene) {
+		return ErrUnknownScene
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.p.Base = scene
+	return s.commitLocked()
+}
+
+// SetOverride shows scene instead of the base scene. ttl <= 0 means until
+// cleared; otherwise the display falls back to the base scene after ttl.
+func (s *Store) SetOverride(scene, source string, ttl time.Duration) error {
+	if !ValidScene(scene) {
+		return ErrUnknownScene
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	o := &Override{Scene: scene, Source: source}
+	if ttl > 0 {
+		t := time.Now().Add(ttl).UTC()
+		o.ExpiresAt = &t
+	}
+	s.p.Override = o
+	s.scheduleExpiryLocked()
+	return s.commitLocked()
+}
+
+func (s *Store) ClearOverride() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.p.Override == nil {
+		return nil
+	}
+	s.p.Override = nil
+	s.scheduleExpiryLocked()
+	return s.commitLocked()
+}
+
+func (s *Store) SetMenu(title, text string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.p.MenuTitle = title
+	s.p.MenuText = text
+	return s.commitLocked()
+}
+
+// SetWeather replaces the weather report. The report must not be mutated
+// afterwards.
+func (s *Store) SetWeather(r *weather.Report) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.weather = r
+	s.notifyLocked()
+}
+
+// Subscribe returns a channel that receives a signal after each change, and
+// a function to unsubscribe. Signals are coalesced: read Snapshot on each.
+func (s *Store) Subscribe() (<-chan struct{}, func()) {
+	ch := make(chan struct{}, 1)
+	s.mu.Lock()
+	s.subs[ch] = struct{}{}
+	s.mu.Unlock()
+	return ch, func() {
+		s.mu.Lock()
+		delete(s.subs, ch)
+		s.mu.Unlock()
+	}
+}
+
+func (s *Store) scheduleExpiryLocked() {
+	if s.timer != nil {
+		s.timer.Stop()
+		s.timer = nil
+	}
+	o := s.p.Override
+	if o == nil || o.ExpiresAt == nil {
+		return
+	}
+	s.timer = time.AfterFunc(time.Until(*o.ExpiresAt), s.expire)
+}
+
+func (s *Store) expire() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	o := s.p.Override
+	// A newer override may have replaced the one this timer was set for.
+	if o == nil || o.ExpiresAt == nil || o.ExpiresAt.After(time.Now()) {
+		return
+	}
+	s.p.Override = nil
+	s.timer = nil
+	_ = s.commitLocked() // the in-memory change stands even if the save fails
+}
+
+// commitLocked notifies subscribers and saves. The in-memory change always
+// takes effect; a returned error means only that it wasn't persisted.
+func (s *Store) commitLocked() error {
+	s.notifyLocked()
+	data, err := json.MarshalIndent(s.p, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+		return err
+	}
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.path)
+}
+
+func (s *Store) notifyLocked() {
+	for ch := range s.subs {
+		select {
+		case ch <- struct{}{}:
+		default:
+		}
+	}
+}
