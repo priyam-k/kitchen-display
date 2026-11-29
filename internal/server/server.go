@@ -220,7 +220,8 @@ func (s *server) putMenu(w http.ResponseWriter, r *http.Request) {
 		for i, entry := range *req.Images {
 			resolved, err := s.resolveImage(strings.TrimSpace(entry))
 			if errors.Is(err, media.ErrInvalid) {
-				writeError(w, http.StatusBadRequest, fmt.Sprintf("image %d: %v", i+1, err))
+				reason := strings.TrimPrefix(err.Error(), media.ErrInvalid.Error()+": ")
+				writeError(w, http.StatusBadRequest, fmt.Sprintf("Image %d: %s", i+1, reason))
 				return
 			} else if err != nil {
 				log.Printf("store image: %v", err)
