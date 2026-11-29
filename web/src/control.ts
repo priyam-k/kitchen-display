@@ -16,7 +16,29 @@ const menuTitle = byId<HTMLInputElement>('menu-title')
 const menuText = byId<HTMLTextAreaElement>('menu-text')
 const menuSave = byId<HTMLButtonElement>('menu-save')
 const menuRevert = byId<HTMLButtonElement>('menu-revert')
+const themesEl = byId('themes')
+const imagesEl = byId('images')
+const imagesHint = byId('images-hint')
+const imageUrlForm = byId<HTMLFormElement>('image-url-form')
+const imageUrl = byId<HTMLInputElement>('image-url')
+const imageUpload = byId('image-upload')
+const imageFile = byId<HTMLInputElement>('image-file')
+const imageUploadLabel = byId('image-upload-label')
 const errorEl = byId('error')
+
+const MAX_IMAGES = 6
+// Uploads are shrunk to this before sending: plenty for the display, and it
+// keeps phone photos to a few hundred KB.
+const UPLOAD_MAX_EDGE = 1600
+
+// Background and accent of each menu theme, for the picker's swatches.
+const THEME_SWATCH: Record<string, [string, string]> = {
+  classic: ['#0e0f11', '#e9b96e'],
+  bistro: ['#f3ead6', '#8a2c22'],
+  noir: ['#0a0a0b', '#c8a45a'],
+  chalkboard: ['#22302c', '#f3d568'],
+  diner: ['#fbf2dc', '#d4372c'],
+}
 
 let current: State | null = null
 // The menu as last received from the server, to tell unsaved edits apart.
@@ -77,6 +99,53 @@ function render(state: State): void {
   }
   baseSelect.value = state.base
 
+  themesEl.textContent = ''
+  for (const theme of state.menuThemes) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    if (theme.id === state.menu.theme) button.className = 'active'
+    const colors = THEME_SWATCH[theme.id]
+    if (colors) {
+      const swatch = document.createElement('span')
+      swatch.className = 'swatch'
+      swatch.style.background = colors[0]
+      swatch.style.borderColor = colors[1]
+      button.appendChild(swatch)
+    }
+    button.appendChild(document.createTextNode(theme.label))
+    button.addEventListener('click', () => {
+      run(() => send('PUT', '/api/widgets/menu', { theme: theme.id }))
+    })
+    themesEl.appendChild(button)
+  }
+
+  const images = state.menu.images
+  imagesEl.textContent = ''
+  images.forEach((src, index) => {
+    const tile = document.createElement('div')
+    tile.className = 'image'
+    const img = document.createElement('img')
+    img.alt = `Menu image ${index + 1}`
+    img.referrerPolicy = 'no-referrer'
+    img.src = src
+    const remove = document.createElement('button')
+    remove.type = 'button'
+    remove.textContent = 'Remove'
+    remove.addEventListener('click', () => {
+      setImages(images.filter((_, i) => i !== index))
+    })
+    tile.appendChild(img)
+    tile.appendChild(remove)
+    imagesEl.appendChild(tile)
+  })
+  const full = images.length >= MAX_IMAGES
+  imagesHint.textContent =
+    images.length === 0
+      ? `Add up to ${MAX_IMAGES} images by address or from your photos.`
+      : `${images.length} of ${MAX_IMAGES}. With three or more, the first is shown largest.`
+  imageUrlForm.hidden = full
+  imageUpload.hidden = full
+
   // Don't overwrite a menu someone is in the middle of editing.
   const dirty = menuDirty()
   savedTitle = state.menu.title
@@ -95,11 +164,75 @@ async function run(change: () => Promise<State>): Promise<boolean> {
     render(await change())
     return true
   } catch (err) {
-    errorEl.textContent = err instanceof TypeError ? "Couldn't reach the display server." : (err as Error).message
-    errorEl.hidden = false
+    showError(err instanceof TypeError ? "Couldn't reach the display server." : (err as Error).message)
     return false
   }
 }
+
+function setImages(images: string[]): Promise<boolean> {
+  return run(() => send('PUT', '/api/widgets/menu', { images }))
+}
+
+function showError(message: string): void {
+  errorEl.textContent = message
+  errorEl.hidden = false
+}
+
+/** Reads a photo, shrinks it and returns it as a JPEG data URI. */
+function shrink(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => {
+      URL.revokeObjectURL(url)
+      const scale = Math.min(1, UPLOAD_MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.round(img.naturalWidth * scale)
+      canvas.height = Math.round(img.naturalHeight * scale)
+      const ctx = canvas.getContext('2d')
+      if (!ctx) {
+        reject(new Error("This browser can't prepare the photo."))
+        return
+      }
+      // JPEG has no transparency; put transparent images on white.
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+      resolve(canvas.toDataURL('image/jpeg', 0.85))
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      reject(new Error(`"${file.name}" isn't an image this browser can read.`))
+    }
+    img.src = url
+  })
+}
+
+imageUrlForm.addEventListener('submit', async (e) => {
+  e.preventDefault()
+  if (!current) return
+  const ok = await setImages(current.menu.images.concat(imageUrl.value.trim()))
+  if (ok) imageUrl.value = ''
+})
+
+imageFile.addEventListener('change', async () => {
+  const files = Array.from(imageFile.files || [])
+  imageFile.value = '' // so picking the same photo again fires a change
+  if (!current || files.length === 0) return
+  const room = MAX_IMAGES - current.menu.images.length
+  imageUploadLabel.textContent = 'Uploading…'
+  try {
+    const added = await Promise.all(files.slice(0, room).map(shrink))
+    const ok = await setImages(current.menu.images.concat(added))
+    if (ok && files.length > room) {
+      showError(`Only ${room} more ${room === 1 ? 'image fits' : 'images fit'}; the rest were skipped.`)
+    }
+  } catch (err) {
+    showError((err as Error).message)
+  } finally {
+    imageUploadLabel.textContent = 'Upload photos'
+  }
+})
 
 clearBtn.addEventListener('click', () => {
   run(() => send('DELETE', '/api/scene'))

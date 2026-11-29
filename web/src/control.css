@@ -182,3 +182,95 @@ textarea {
   border-radius: 12px;
   color: var(--danger);
 }
+
+/* Menu style */
+
+.themes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-gap: 8px;
+}
+.themes button {
+  display: flex;
+  align-items: center;
+  text-align: left;
+}
+.swatch {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-right: 10px;
+  border: 4px solid;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+/* Menu images */
+
+.images {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-gap: 8px;
+}
+.images:empty {
+  display: none;
+}
+.image {
+  min-width: 0;
+}
+.image img {
+  display: block;
+  width: 100%;
+  height: 84px;
+  object-fit: cover;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px 10px 0 0;
+}
+.image button {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px;
+  border-top: 0;
+  border-radius: 0 0 10px 10px;
+  font-size: 14px;
+}
+.images + .hint {
+  margin-top: 12px;
+}
+
+.inline {
+  display: flex;
+  margin-bottom: 8px;
+}
+.inline input {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-right: 8px;
+}
+.inline[hidden],
+.upload[hidden] {
+  display: none;
+}
+
+.upload {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px dashed var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+/* Hidden but still focusable, so the label works with a keyboard. */
+.upload input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  opacity: 0;
+}
+.upload:focus-within {
+  border-color: var(--accent);
+}
