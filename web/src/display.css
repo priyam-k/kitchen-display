@@ -55,7 +55,6 @@ body {
 }
 #stage[data-scene='photos-weather'] #weather {
   display: flex;
-  height: 15vh;
 }
 
 #stage[data-scene='photos-menu'] #photos {
@@ -77,7 +76,6 @@ body {
 }
 #stage[data-scene='board'] #weather {
   display: flex;
-  height: 15vh;
 }
 
 #stage[data-scene='menu'] #menu {
@@ -86,7 +84,6 @@ body {
 }
 #stage[data-scene='menu'] #weather {
   display: flex;
-  height: 15vh;
 }
 
 /* Photos */
@@ -160,12 +157,13 @@ body {
 }
 
 /* Weather: a strip with current conditions on the left and the next three
-   days on the right. */
+   days on the right. Its height comes from its contents, which are sized in
+   vmin like everything else, so it can't clip at any screen shape. */
 
 #weather {
   align-items: center;
   justify-content: space-between;
-  padding: 0 5vmin;
+  padding: 3vmin 4vmin;
   background: var(--tile);
   border-top: 1px solid var(--line);
 }
@@ -176,68 +174,90 @@ body {
   height: 100%;
 }
 
+/* The current conditions give way (and truncate) before the forecast does. */
 .weather-now {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
+  min-width: 0;
 }
 
 .weather-now-icon {
-  width: 11vmin;
-  height: 11vmin;
+  flex: none;
+  width: 9.5vmin;
+  height: 9.5vmin;
   color: var(--accent);
 }
 
 .weather-temp {
-  margin: 0 3vmin 0 2.5vmin;
-  font-size: 11vmin;
+  flex: none;
+  margin: 0 2.5vmin 0 2vmin;
+  font-size: 10vmin;
   font-weight: 300;
   letter-spacing: -0.03em;
   line-height: 1;
 }
 
+.weather-detail {
+  min-width: 0;
+}
+
+.weather-label,
+.weather-range {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .weather-label {
-  font-size: 3.6vmin;
+  font-size: 3.4vmin;
+  line-height: 1.25;
 }
 
 .weather-range {
-  margin-top: 0.8vmin;
+  margin-top: 0.6vmin;
   color: var(--dim);
-  font-size: 2.6vmin;
-  white-space: nowrap;
+  font-size: 2.5vmin;
+  line-height: 1.25;
 }
 
 .weather-days {
   display: flex;
+  flex: none;
+  margin-left: 2vmin;
 }
 
 .weather-day {
-  width: 12.5vmin;
+  width: 12vmin;
   text-align: center;
 }
 
 .weather-day-name {
   color: var(--dim);
-  font-size: 2.5vmin;
+  font-size: 2.4vmin;
   letter-spacing: 0.08em;
+  line-height: 1.25;
   text-transform: uppercase;
 }
 
 .weather-day-icon {
-  width: 5.6vmin;
-  height: 5.6vmin;
-  margin: 0.8vmin auto;
+  width: 5.4vmin;
+  height: 5.4vmin;
+  margin: 0.6vmin auto;
 }
 
 .weather-day-temps {
-  font-size: 2.6vmin;
+  font-size: 2.5vmin;
+  line-height: 1.25;
   white-space: nowrap;
 }
 
 .weather-day-precip {
-  min-height: 2.6vmin;
-  margin-top: 0.4vmin;
+  min-height: 2.5vmin;
+  margin-top: 0.3vmin;
   color: var(--dim);
   font-size: 2vmin;
+  line-height: 1.25;
 }
 
 .weather-empty {
