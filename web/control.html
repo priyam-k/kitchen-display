@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kitchen Display Control</title>
+    <link rel="stylesheet" href="/src/control.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Kitchen display</h1>
+        <p id="status" class="status">Connecting…</p>
+      </header>
+
+      <section>
+        <h2>Now showing</h2>
+        <p id="now" class="now">—</p>
+        <button id="clear" type="button" hidden>Back to default</button>
+      </section>
+
+      <section>
+        <h2>Show</h2>
+        <label class="field">
+          <span>For</span>
+          <select id="ttl">
+            <option value="0">Until I change it</option>
+            <option value="1800">30 minutes</option>
+            <option value="3600" selected>1 hour</option>
+            <option value="7200">2 hours</option>
+            <option value="14400">4 hours</option>
+          </select>
+        </label>
+        <div id="scenes" class="scenes"></div>
+      </section>
+
+      <section>
+        <h2>Default scene</h2>
+        <label class="field">
+          <span>When nothing else is showing</span>
+          <select id="base"></select>
+        </label>
+      </section>
+
+      <section>
+        <h2>Menu</h2>
+        <form id="menu-form">
+          <label class="field">
+            <span>Title</span>
+            <input id="menu-title" type="text" maxlength="80" autocomplete="off" />
+          </label>
+          <label class="field">
+            <span>Items</span>
+            <textarea id="menu-text" rows="12" spellcheck="true"></textarea>
+          </label>
+          <p class="hint">
+            One item per line. Start a line with <code>#</code> for a section heading, and add
+            <code> - </code> before a note, like <code>Dal - with rice</code>.
+          </p>
+          <div class="actions">
+            <button id="menu-save" type="submit" class="primary" disabled>Save menu</button>
+            <button id="menu-revert" type="button" disabled>Discard changes</button>
+          </div>
+        </form>
+      </section>
+
+      <p id="error" class="error" role="alert" hidden></p>
+    </main>
+    <script type="module" src="/src/control.ts"></script>
+  </body>
+</html>

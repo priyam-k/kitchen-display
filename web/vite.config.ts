@@ -9,7 +9,7 @@ export default defineConfig({
     // ships Chromium 69; newer panels are ahead of that, so this is a floor.
     target: 'chrome69',
     rolldownOptions: {
-      input: { index: page('index.html') },
+      input: { index: page('index.html'), control: page('control.html') },
     },
   },
   server: {
