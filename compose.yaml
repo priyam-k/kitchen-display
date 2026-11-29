@@ -1,0 +1,17 @@
+services:
+  kitchen-display:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      IMMICHFRAME_URL: http://192.168.1.112:8080
+      # Weather is off until a location is set (decimal degrees).
+      # WEATHER_LAT: "0.00"
+      # WEATHER_LON: "0.00"
+      WEATHER_UNITS: metric # or imperial
+    volumes:
+      - data:/data
+
+volumes:
+  data:
