@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"kitchen-display/internal/immich"
 	"kitchen-display/internal/media"
 	"kitchen-display/internal/state"
 )
@@ -25,10 +26,10 @@ func setup(t *testing.T) (*httptest.Server, *state.Store) {
 		t.Fatal(err)
 	}
 	srv := httptest.NewServer(New(store, Config{
-		WebDir:         t.TempDir(),
-		Media:          media.New(t.TempDir()),
-		ImmichFrameURL: "http://frame",
-		Build:          "b1",
+		WebDir:   t.TempDir(),
+		Media:    media.New(t.TempDir()),
+		KioskURL: "http://kiosk:3000",
+		Build:    "b1",
 	}))
 	t.Cleanup(srv.Close)
 	return srv, store
@@ -51,7 +52,7 @@ func TestSceneLifecycle(t *testing.T) {
 	srv, _ := setup(t)
 
 	code, st := do(t, "GET", srv.URL+"/api/state", "")
-	if code != 200 || st["scene"] != "photos" || st["build"] != "b1" || st["immichFrameUrl"] != "http://frame" {
+	if code != 200 || st["scene"] != "photos" || st["build"] != "b1" || st["photosUrl"] != "http://kiosk:3000/" {
 		t.Fatalf("state = %d %v", code, st)
 	}
 	if scenes, _ := st["scenes"].([]any); len(scenes) != len(state.Scenes) {
@@ -238,5 +239,118 @@ func TestEventsStream(t *testing.T) {
 	store.SetOverride("menu", "test", 0)
 	if got := next(); got != "menu" {
 		t.Fatalf("after change = %q", got)
+	}
+}
+
+func TestPhotos(t *testing.T) {
+	srv, _ := setup(t)
+	const album = "601a00d7-d875-44be-9c90-e6cc64984400"
+
+	code, st := do(t, "PUT", srv.URL+"/api/widgets/photos",
+		`{"settings":{"album":["`+album+`","favorites"],"duration":30,"show_time":true}}`)
+	want := "http://kiosk:3000/?album=" + album + "&album=favorites&duration=30&show_time=true"
+	if code != 200 || st["photosUrl"] != want {
+		t.Fatalf("put = %d %v", code, st["photosUrl"])
+	}
+
+	// PATCH changes only what it names; an empty value unsets.
+	code, st = do(t, "PATCH", srv.URL+"/api/widgets/photos", `{"settings":{"duration":null,"layout":"portrait"}}`)
+	want = "http://kiosk:3000/?album=" + album + "&album=favorites&layout=portrait&show_time=true"
+	if code != 200 || st["photosUrl"] != want {
+		t.Fatalf("patch = %d %v", code, st["photosUrl"])
+	}
+	code, got := do(t, "GET", srv.URL+"/api/widgets/photos", "")
+	if settings, _ := got["settings"].(map[string]any); code != 200 || got["url"] != want || len(settings) != 3 {
+		t.Fatalf("get = %d %v", code, got)
+	}
+
+	// A rejected update changes nothing.
+	for _, body := range []string{
+		`{"settings":{"layout":"diagonal"}}`,
+		`{"settings":{"nope":"1"}}`,
+		`{"settings":{"person":"favorites"}}`,
+		`{}`,
+	} {
+		if code, _ := do(t, "PUT", srv.URL+"/api/widgets/photos", body); code != 400 {
+			t.Errorf("%s = %d, want 400", body, code)
+		}
+	}
+	if _, st = do(t, "GET", srv.URL+"/api/state", ""); st["photosUrl"] != want {
+		t.Fatalf("after rejects = %v", st["photosUrl"])
+	}
+
+	// PUT replaces everything, so an empty object resets to Kiosk's defaults.
+	code, st = do(t, "PUT", srv.URL+"/api/widgets/photos", `{"settings":{}}`)
+	if code != 200 || st["photosUrl"] != "http://kiosk:3000/" {
+		t.Fatalf("reset = %d %v", code, st["photosUrl"])
+	}
+
+	code, opts := do(t, "GET", srv.URL+"/api/widgets/photos/options", "")
+	if tabs, _ := opts["tabs"].([]any); code != 200 || len(tabs) == 0 {
+		t.Fatalf("options = %d %v", code, opts)
+	}
+}
+
+func TestPhotoLibrary(t *testing.T) {
+	const person = "11111111-2222-3333-4444-555555555555"
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/albums":
+			w.Write([]byte(`[{"id":"a1","albumName":"Trip","assetCount":3}]`))
+		case "/api/people":
+			w.Write([]byte(`{"people":[{"id":"` + person + `","name":"Asha"}],"hasNextPage":false}`))
+		case "/api/people/" + person + "/thumbnail":
+			w.Header().Set("Content-Type", "image/jpeg")
+			w.Write([]byte("face"))
+		case "/api/tags":
+			w.WriteHeader(http.StatusForbidden)
+			w.Write([]byte(`{"message":"Missing required permission: tag.read"}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer fake.Close()
+	store, err := state.Open(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(New(store, Config{
+		WebDir:   t.TempDir(),
+		Media:    media.New(t.TempDir()),
+		KioskURL: "http://kiosk:3000",
+		Immich:   &immich.Client{BaseURL: fake.URL, APIKey: "k"},
+	}))
+	defer srv.Close()
+
+	code, lib := do(t, "GET", srv.URL+"/api/widgets/photos/library", "")
+	if code != 200 || lib["configured"] != true {
+		t.Fatalf("library = %d %v", code, lib)
+	}
+	if len(lib["albums"].([]any)) != 1 || len(lib["people"].([]any)) != 1 || len(lib["tags"].([]any)) != 0 {
+		t.Fatalf("lists = %v", lib)
+	}
+	errs := lib["errors"].(map[string]any)
+	if msg, _ := errs["tags"].(string); len(errs) != 1 || !strings.Contains(msg, "tag.read") {
+		t.Fatalf("errors = %v", errs)
+	}
+
+	resp, err := http.Get(srv.URL + "/api/widgets/photos/thumbnail/person/" + person)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("thumbnail = %d %q", resp.StatusCode, resp.Header.Get("Content-Type"))
+	}
+	for _, path := range []string{"person/not-an-id", "file/" + person, "asset/" + person} {
+		if code, _ := do(t, "GET", srv.URL+"/api/widgets/photos/thumbnail/"+path, ""); code != 404 {
+			t.Errorf("%s = %d, want 404", path, code)
+		}
+	}
+
+	// Without a key the page still loads; it just has nothing to list.
+	plain, _ := setup(t)
+	if code, lib := do(t, "GET", plain.URL+"/api/widgets/photos/library", ""); code != 200 || lib["configured"] != false {
+		t.Fatalf("unconfigured = %d %v", code, lib)
 	}
 }

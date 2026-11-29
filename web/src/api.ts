@@ -53,9 +53,62 @@ export interface Weather {
   fetchedAt: string
 }
 
+/** Immich Kiosk settings: query parameter to values. Unset ones are absent. */
+export type PhotoSettings = Record<string, string[]>
+
+export type PhotoFieldKind = 'toggle' | 'choice' | 'multi' | 'number' | 'text' | 'albums' | 'people' | 'tags'
+
+export interface PhotoOption {
+  value: string
+  label: string
+}
+
+export interface PhotoField {
+  param: string
+  label: string
+  help?: string
+  kind: PhotoFieldKind
+  options?: PhotoOption[]
+  min?: number
+  max?: number
+  placeholder?: string
+}
+
+export interface PhotoSection {
+  label: string
+  help?: string
+  fields: PhotoField[]
+}
+
+export interface PhotoTab {
+  id: string
+  label: string
+  sections: PhotoSection[]
+}
+
+/** One thing to pick in Immich. `cover` is an album's cover asset ID. */
+export interface LibraryEntry {
+  id: string
+  name: string
+  count?: number
+  cover?: string
+}
+
+export interface PhotoLibrary {
+  /** False when the server has no Immich API key. */
+  configured: boolean
+  albums: LibraryEntry[]
+  people: LibraryEntry[]
+  tags: LibraryEntry[]
+  /** Why a list couldn't be loaded, keyed by list name. */
+  errors: Record<string, string>
+}
+
 export interface State {
   build: string
-  immichFrameUrl: string
+  /** The Kiosk address with the photo settings applied. */
+  photosUrl: string
+  photos: PhotoSettings
   scenes: Scene[]
   menuThemes: Theme[]
   scene: string
@@ -111,4 +164,14 @@ export async function send(method: 'PUT' | 'DELETE', path: string, body?: unknow
     throw new Error((data && data.error) || `Request failed (${res.status})`)
   }
   return data as State
+}
+
+/** Reads a JSON document that isn't part of the pushed state. */
+export async function load<T>(path: string): Promise<T> {
+  const res = await fetch(path)
+  const data = await res.json().catch(() => null)
+  if (!res.ok || data === null) {
+    throw new Error((data && data.error) || `Request failed (${res.status})`)
+  }
+  return data as T
 }

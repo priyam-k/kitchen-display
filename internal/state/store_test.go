@@ -1,10 +1,13 @@
 package state
 
 import (
+	"errors"
 	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
+
+	"kitchen-display/internal/kiosk"
 )
 
 func open(t *testing.T, path string) *Store {
@@ -145,5 +148,26 @@ func TestParseMenu(t *testing.T) {
 	}
 	if got := ParseMenu(""); got == nil || len(got) != 0 {
 		t.Fatalf("empty = %#v", got)
+	}
+}
+
+func TestPhotosPersistAndValidate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := open(t, path)
+	if got := s.Snapshot().Photos; got == nil || len(got) != 0 {
+		t.Fatalf("default photos = %#v", got)
+	}
+	if err := s.SetPhotos(kiosk.Settings{"duration": {" 30 "}, "theme": {""}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetPhotos(kiosk.Settings{"duration": {"soon"}}); !errors.Is(err, kiosk.ErrInvalid) {
+		t.Fatalf("err = %v", err)
+	}
+	want := kiosk.Settings{"duration": {"30"}}
+	if got := s.Snapshot().Photos; !reflect.DeepEqual(got, want) {
+		t.Fatalf("photos = %v", got)
+	}
+	if got := open(t, path).Snapshot().Photos; !reflect.DeepEqual(got, want) {
+		t.Fatalf("reopened photos = %v", got)
 	}
 }

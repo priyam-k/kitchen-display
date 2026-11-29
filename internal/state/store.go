@@ -1,5 +1,5 @@
 // Package state owns everything the display shows: the active scene, the
-// menu, and the latest weather. It persists the durable parts to a JSON file
+// menu, the photo settings, and the latest weather. It persists the durable parts to a JSON file
 // and notifies subscribers on every change.
 package state
 
@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"kitchen-display/internal/kiosk"
 	"kitchen-display/internal/weather"
 )
 
@@ -35,17 +36,19 @@ type Snapshot struct {
 	Base     string          `json:"base"`
 	Override *Override       `json:"override"`
 	Menu     Menu            `json:"menu"`
+	Photos   kiosk.Settings  `json:"photos"` // Immich Kiosk settings; never nil
 	Weather  *weather.Report `json:"weather"`
 }
 
 // persisted is the on-disk shape. Weather is deliberately not saved.
 type persisted struct {
-	Base       string    `json:"base"`
-	Override   *Override `json:"override,omitempty"`
-	MenuTitle  string    `json:"menuTitle"`
-	MenuText   string    `json:"menuText"`
-	MenuTheme  string    `json:"menuTheme"`
-	MenuImages []string  `json:"menuImages"`
+	Base       string         `json:"base"`
+	Override   *Override      `json:"override,omitempty"`
+	MenuTitle  string         `json:"menuTitle"`
+	MenuText   string         `json:"menuText"`
+	MenuTheme  string         `json:"menuTheme"`
+	MenuImages []string       `json:"menuImages"`
+	Photos     kiosk.Settings `json:"photos,omitempty"`
 }
 
 type Store struct {
@@ -84,6 +87,8 @@ func Open(path string) (*Store, error) {
 	if len(s.p.MenuImages) > MaxMenuImages {
 		s.p.MenuImages = s.p.MenuImages[:MaxMenuImages]
 	}
+	// Settings saved by an older version may no longer be valid; keep the rest.
+	s.p.Photos, _ = kiosk.Normalize(s.p.Photos)
 	if o := s.p.Override; o != nil {
 		expired := o.ExpiresAt != nil && !o.ExpiresAt.After(time.Now())
 		if expired || !ValidScene(o.Scene) {
@@ -109,6 +114,7 @@ func (s *Store) Snapshot() Snapshot {
 			Images:   append([]string{}, s.p.MenuImages...),
 			Sections: ParseMenu(s.p.MenuText),
 		},
+		Photos:  copySettings(s.p.Photos),
 		Weather: s.weather,
 	}
 	if o := s.p.Override; o != nil {
@@ -182,6 +188,27 @@ func (s *Store) UpdateMenu(patch MenuPatch) error {
 		s.p.MenuImages = append([]string{}, *patch.Images...)
 	}
 	return s.commitLocked()
+}
+
+// SetPhotos replaces the photo settings. Nothing changes if any of them is
+// invalid; the error then wraps kiosk.ErrInvalid.
+func (s *Store) SetPhotos(settings kiosk.Settings) error {
+	clean, err := kiosk.Normalize(settings)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.p.Photos = clean
+	return s.commitLocked()
+}
+
+func copySettings(in kiosk.Settings) kiosk.Settings {
+	out := make(kiosk.Settings, len(in))
+	for param, values := range in {
+		out[param] = append([]string{}, values...)
+	}
+	return out
 }
 
 // SetWeather replaces the weather report. The report must not be mutated

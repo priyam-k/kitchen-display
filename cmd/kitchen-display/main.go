@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"time"
 
+	"kitchen-display/internal/immich"
+	"kitchen-display/internal/kiosk"
 	"kitchen-display/internal/media"
 	"kitchen-display/internal/server"
 	"kitchen-display/internal/state"
@@ -23,6 +25,17 @@ func main() {
 	addr := env("ADDR", ":8090")
 	dataDir := env("DATA_DIR", "data")
 	webDir := env("WEB_DIR", "web/dist")
+
+	kioskURL := env("KIOSK_URL", "http://192.168.1.112:3000")
+	if _, err := kiosk.BuildURL(kioskURL, nil); err != nil {
+		log.Fatalf("KIOSK_URL: %v", err)
+	}
+	var immichClient *immich.Client
+	if key := env("CONTROL_PANEL_IMMICH_API_KEY", ""); key != "" {
+		immichClient = &immich.Client{BaseURL: env("IMMICH_URL", "http://192.168.1.112:2283"), APIKey: key}
+	} else {
+		log.Print("Immich lists disabled: set CONTROL_PANEL_IMMICH_API_KEY to pick albums, people and tags by name")
+	}
 
 	store, err := state.Open(filepath.Join(dataDir, "state.json"))
 	if err != nil {
@@ -41,10 +54,11 @@ func main() {
 	srv := &http.Server{
 		Addr: addr,
 		Handler: server.New(store, server.Config{
-			WebDir:         webDir,
-			Media:          media.New(filepath.Join(dataDir, "media")),
-			ImmichFrameURL: env("IMMICHFRAME_URL", "http://192.168.1.112:8080"),
-			Build:          strconv.FormatInt(time.Now().Unix(), 36),
+			WebDir:   webDir,
+			Media:    media.New(filepath.Join(dataDir, "media")),
+			KioskURL: kioskURL,
+			Immich:   immichClient,
+			Build:    strconv.FormatInt(time.Now().Unix(), 36),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		// No write timeout: /api/events is a long-lived stream.

@@ -21,7 +21,8 @@ function el(tag: string, className: string, text?: string): HTMLElement {
 }
 
 // The iframe stays mounted across scene changes (scenes only hide or resize
-// it), so the slideshow never restarts. Its src is set once.
+// it), so the slideshow never restarts. Its address only changes when the
+// photo settings do, which reloads the slideshow with them applied.
 let frameUrl = ''
 function renderPhotos(url: string): void {
   if (url && url !== frameUrl) {
@@ -187,7 +188,7 @@ function renderWeather(weather: Weather | null): void {
 
 function render(state: State): void {
   stage.dataset.scene = state.scene
-  renderPhotos(state.immichFrameUrl)
+  renderPhotos(state.photosUrl)
   renderMenu(state.menu)
   renderWeather(state.weather)
   fitMenu()

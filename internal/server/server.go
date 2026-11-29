@@ -3,9 +3,11 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -14,14 +16,21 @@ import (
 	"sync"
 	"time"
 
+	"kitchen-display/internal/immich"
+	"kitchen-display/internal/kiosk"
 	"kitchen-display/internal/media"
 	"kitchen-display/internal/state"
 )
 
 type Config struct {
-	WebDir         string // built frontend (web/dist)
-	Media          *media.Store
-	ImmichFrameURL string
+	WebDir string // built frontend (web/dist)
+	Media  *media.Store
+	// KioskURL is the Immich Kiosk address the display loads photos from.
+	// The photo settings are added to its query string.
+	KioskURL string
+	// Immich supplies the album, people and tag lists for the control page.
+	// Nil when no API key is configured; IDs then have to be typed in.
+	Immich *immich.Client
 	// Build identifies this server process. Pages reload themselves when it
 	// changes, so a redeploy reaches the display without touching it.
 	Build string
@@ -33,23 +42,27 @@ type server struct {
 	// menuMu serializes menu updates, so pruning unreferenced uploads can't
 	// race with another request that has just stored one.
 	menuMu sync.Mutex
+	// photosMu makes a partial photo settings update one step.
+	photosMu sync.Mutex
 }
 
 // fullState is the single document every page renders from.
 type fullState struct {
-	Build          string        `json:"build"`
-	ImmichFrameURL string        `json:"immichFrameUrl"`
-	Scenes         []state.Scene `json:"scenes"`
-	MenuThemes     []state.Theme `json:"menuThemes"`
+	Build string `json:"build"`
+	// PhotosURL is the Kiosk address with the photo settings applied.
+	PhotosURL  string        `json:"photosUrl"`
+	Scenes     []state.Scene `json:"scenes"`
+	MenuThemes []state.Theme `json:"menuThemes"`
 	state.Snapshot
 }
 
 const (
 	maxBody = 64 << 10
 	// Menu updates can carry base64 images.
-	maxMenuBody = 48 << 20
-	maxURLLen   = 2048
-	heartbeat   = 25 * time.Second
+	maxMenuBody  = 48 << 20
+	maxURLLen    = 2048
+	maxThumbnail = 4 << 20
+	heartbeat    = 25 * time.Second
 )
 
 func New(store *state.Store, cfg Config) http.Handler {
@@ -63,6 +76,12 @@ func New(store *state.Store, cfg Config) http.Handler {
 	mux.HandleFunc("PUT /api/scene/base", s.putBaseScene)
 	mux.HandleFunc("GET /api/widgets/menu", s.getMenu)
 	mux.HandleFunc("PUT /api/widgets/menu", s.putMenu)
+	mux.HandleFunc("GET /api/widgets/photos", s.getPhotos)
+	mux.HandleFunc("PUT /api/widgets/photos", s.putPhotos)
+	mux.HandleFunc("PATCH /api/widgets/photos", s.patchPhotos)
+	mux.HandleFunc("GET /api/widgets/photos/options", s.getPhotoOptions)
+	mux.HandleFunc("GET /api/widgets/photos/library", s.getPhotoLibrary)
+	mux.HandleFunc("GET /api/widgets/photos/thumbnail/{kind}/{id}", s.getPhotoThumbnail)
 	mux.HandleFunc("GET /api/widgets/weather", s.getWeather)
 	mux.Handle("GET "+media.URLPrefix, cfg.Media.Handler())
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
@@ -85,12 +104,13 @@ func New(store *state.Store, cfg Config) http.Handler {
 }
 
 func (s *server) full() fullState {
+	snap := s.store.Snapshot()
 	return fullState{
-		Build:          s.cfg.Build,
-		ImmichFrameURL: s.cfg.ImmichFrameURL,
-		Scenes:         state.Scenes,
-		MenuThemes:     state.Themes,
-		Snapshot:       s.store.Snapshot(),
+		Build:      s.cfg.Build,
+		PhotosURL:  s.photosURL(snap.Photos),
+		Scenes:     state.Scenes,
+		MenuThemes: state.Themes,
+		Snapshot:   snap,
 	}
 }
 
@@ -254,6 +274,180 @@ func (s *server) resolveImage(entry string) (string, error) {
 	return entry, nil
 }
 
+// photosURL is the address for the photos iframe. KioskURL is checked at
+// startup, so a failure here only means a misconfigured test.
+func (s *server) photosURL(settings kiosk.Settings) string {
+	u, err := kiosk.BuildURL(s.cfg.KioskURL, settings)
+	if err != nil {
+		return s.cfg.KioskURL
+	}
+	return u
+}
+
+func (s *server) getPhotos(w http.ResponseWriter, r *http.Request) {
+	settings := s.store.Snapshot().Photos
+	writeJSON(w, http.StatusOK, map[string]any{"url": s.photosURL(settings), "settings": settings})
+}
+
+type photosRequest struct {
+	Settings *kiosk.Settings `json:"settings"`
+}
+
+func readPhotos(w http.ResponseWriter, r *http.Request) (kiosk.Settings, bool) {
+	var req photosRequest
+	if !readJSON(w, r, &req, maxBody) {
+		return nil, false
+	}
+	if req.Settings == nil {
+		writeError(w, http.StatusBadRequest, `"settings" is required`)
+		return nil, false
+	}
+	return *req.Settings, true
+}
+
+// putPhotos replaces all photo settings: anything left out goes back to
+// Kiosk's own default.
+func (s *server) putPhotos(w http.ResponseWriter, r *http.Request) {
+	if settings, ok := readPhotos(w, r); ok {
+		s.finish(w, s.store.SetPhotos(settings))
+	}
+}
+
+// patchPhotos changes only the settings in the body. An empty value (null,
+// "" or []) puts that setting back to Kiosk's default.
+func (s *server) patchPhotos(w http.ResponseWriter, r *http.Request) {
+	changes, ok := readPhotos(w, r)
+	if !ok {
+		return
+	}
+	s.photosMu.Lock()
+	defer s.photosMu.Unlock()
+	settings := s.store.Snapshot().Photos
+	for param, values := range changes {
+		if len(values) == 0 {
+			delete(settings, param)
+		} else {
+			settings[param] = values
+		}
+	}
+	s.finish(w, s.store.SetPhotos(settings))
+}
+
+func (s *server) getPhotoOptions(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"tabs": kiosk.Tabs})
+}
+
+// photoLibrary is what there is to choose from in Immich. A list that
+// couldn't be loaded is empty and has an entry in Errors instead.
+type photoLibrary struct {
+	Configured bool              `json:"configured"`
+	Albums     []immich.Album    `json:"albums"`
+	People     []immich.Person   `json:"people"`
+	Tags       []immich.Tag      `json:"tags"`
+	Errors     map[string]string `json:"errors"`
+}
+
+func (s *server) getPhotoLibrary(w http.ResponseWriter, r *http.Request) {
+	lib := photoLibrary{
+		Albums: []immich.Album{}, People: []immich.Person{}, Tags: []immich.Tag{},
+		Errors: map[string]string{},
+	}
+	client := s.cfg.Immich
+	if client == nil {
+		writeJSON(w, http.StatusOK, lib)
+		return
+	}
+	lib.Configured = true
+
+	var mu sync.Mutex
+	var wg sync.WaitGroup
+	load := func(list, permission string, fetch func(context.Context) error) {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := fetch(r.Context()); err != nil {
+				log.Printf("immich %s: %v", list, err)
+				mu.Lock()
+				lib.Errors[list] = immichProblem(err, permission)
+				mu.Unlock()
+			}
+		}()
+	}
+	load("albums", "album.read", func(ctx context.Context) error {
+		v, err := client.Albums(ctx)
+		if err == nil {
+			lib.Albums = v
+		}
+		return err
+	})
+	load("people", "person.read", func(ctx context.Context) error {
+		v, err := client.People(ctx)
+		if err == nil {
+			lib.People = v
+		}
+		return err
+	})
+	load("tags", "tag.read", func(ctx context.Context) error {
+		v, err := client.Tags(ctx)
+		if err == nil {
+			lib.Tags = v
+		}
+		return err
+	})
+	wg.Wait()
+	writeJSON(w, http.StatusOK, lib)
+}
+
+// immichProblem words a failed Immich call for the control page.
+func immichProblem(err error, permission string) string {
+	var ie *immich.Error
+	if !errors.As(err, &ie) {
+		return "Couldn't reach Immich."
+	}
+	switch ie.Status {
+	case http.StatusUnauthorized:
+		return "Immich rejected the API key."
+	case http.StatusForbidden:
+		return "The Immich API key is missing the " + permission + " permission."
+	}
+	return fmt.Sprintf("Immich answered with an error (HTTP %d).", ie.Status)
+}
+
+// getPhotoThumbnail passes an Immich thumbnail through, so the control page
+// can show faces and album covers without holding the API key.
+func (s *server) getPhotoThumbnail(w http.ResponseWriter, r *http.Request) {
+	kind, id := r.PathValue("kind"), r.PathValue("id")
+	client := s.cfg.Immich
+	if client == nil || !kiosk.IsID(id) || (kind != "person" && kind != "asset") {
+		writeError(w, http.StatusNotFound, "not found")
+		return
+	}
+	fetch := client.AssetThumbnail
+	if kind == "person" {
+		fetch = client.PersonThumbnail
+	}
+	resp, err := fetch(r.Context(), id)
+	if err != nil {
+		var ie *immich.Error
+		if errors.As(err, &ie) && ie.Status == http.StatusNotFound {
+			writeError(w, http.StatusNotFound, "not found")
+		} else {
+			writeError(w, http.StatusBadGateway, "could not load the thumbnail from Immich")
+		}
+		return
+	}
+	defer resp.Body.Close()
+	contentType := resp.Header.Get("Content-Type")
+	if !strings.HasPrefix(contentType, "image/") {
+		writeError(w, http.StatusBadGateway, "Immich did not return an image")
+		return
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Cache-Control", "private, max-age=86400")
+	io.Copy(w, io.LimitReader(resp.Body, maxThumbnail))
+}
+
 func (s *server) getWeather(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.store.Snapshot().Weather)
 }
@@ -263,7 +457,8 @@ func (s *server) finish(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, state.ErrUnknownScene),
 		errors.Is(err, state.ErrUnknownTheme),
-		errors.Is(err, state.ErrTooManyImages):
+		errors.Is(err, state.ErrTooManyImages),
+		errors.Is(err, kiosk.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	case err != nil:
