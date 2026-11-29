@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kitchen Display</title>
+    <link rel="stylesheet" href="/src/display.css" />
+  </head>
+  <body>
+    <main id="stage" data-scene="photos">
+      <section id="photos" class="widget">
+        <iframe id="photos-frame" title="Photos" allow="autoplay; fullscreen"></iframe>
+      </section>
+      <section id="menu" class="widget">
+        <div id="menu-body"></div>
+      </section>
+      <section id="weather" class="widget"></section>
+    </main>
+    <div id="offline" hidden></div>
+    <script type="module" src="/src/display.ts"></script>
+  </body>
+</html>

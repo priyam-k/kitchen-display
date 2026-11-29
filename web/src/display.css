@@ -1,0 +1,258 @@
+/*
+ * The display is a portrait panel (1080x1920). Sizes use vmin, which is the
+ * panel's width in portrait, so everything scales with the screen.
+ *
+ * Keep this CSS conservative: it has to run on an old Tizen Chromium. No
+ * flex gap, inset, aspect-ratio, clamp(), :has() or nesting.
+ */
+
+:root {
+  --bg: #0e0f11;
+  --tile: #17191c;
+  --text: #f3f0ea;
+  --dim: #a8a39a;
+  --accent: #e9b96e;
+  --line: #2a2d31;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'SamsungOne', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  cursor: none;
+}
+
+#stage {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+}
+
+/* Scenes: each one shows a fixed top-to-bottom stack of widgets. Widgets
+   outside the scene are hidden, not removed, so the photo frame keeps
+   running. Scene ids match internal/state/scenes.go. */
+
+.widget {
+  display: none;
+  flex: none;
+  overflow: hidden;
+}
+
+#stage[data-scene='photos'] #photos,
+#stage[data-scene='photos-weather'] #photos {
+  display: block;
+  flex: 1 1 0;
+}
+#stage[data-scene='photos-weather'] #weather {
+  display: flex;
+  height: 15vh;
+}
+
+#stage[data-scene='photos-menu'] #photos {
+  display: block;
+  height: 55vh;
+}
+#stage[data-scene='photos-menu'] #menu {
+  display: block;
+  flex: 1 1 0;
+}
+
+#stage[data-scene='board'] #photos {
+  display: block;
+  height: 45vh;
+}
+#stage[data-scene='board'] #menu {
+  display: block;
+  flex: 1 1 0;
+}
+#stage[data-scene='board'] #weather {
+  display: flex;
+  height: 15vh;
+}
+
+#stage[data-scene='menu'] #menu {
+  display: block;
+  flex: 1 1 0;
+}
+#stage[data-scene='menu'] #weather {
+  display: flex;
+  height: 15vh;
+}
+
+/* Photos */
+
+#photos-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: #000;
+}
+
+/* Menu */
+
+#menu {
+  --scale: 1;
+  background: var(--bg);
+  min-height: 0;
+}
+
+#menu-body {
+  padding: calc(5vmin * var(--scale)) 6vmin;
+}
+
+.menu-title {
+  margin: 0 0 calc(3vmin * var(--scale));
+  font-size: calc(6.4vmin * var(--scale));
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.menu-section {
+  margin-top: calc(3.6vmin * var(--scale));
+}
+.menu-section:first-child {
+  margin-top: 0;
+}
+
+.menu-heading {
+  margin: 0 0 calc(1.2vmin * var(--scale));
+  padding-bottom: calc(1vmin * var(--scale));
+  border-bottom: 1px solid var(--line);
+  color: var(--accent);
+  font-size: calc(2.7vmin * var(--scale));
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.menu-item {
+  padding: calc(1.3vmin * var(--scale)) 0;
+}
+
+.menu-name {
+  font-size: calc(4.3vmin * var(--scale));
+  line-height: 1.2;
+}
+
+.menu-note {
+  margin-top: calc(0.4vmin * var(--scale));
+  color: var(--dim);
+  font-size: calc(2.9vmin * var(--scale));
+  line-height: 1.25;
+}
+
+.menu-empty {
+  margin: 0;
+  color: var(--dim);
+  font-size: 3.4vmin;
+}
+
+/* Weather: a strip with current conditions on the left and the next three
+   days on the right. */
+
+#weather {
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 5vmin;
+  background: var(--tile);
+  border-top: 1px solid var(--line);
+}
+
+.icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.weather-now {
+  display: flex;
+  align-items: center;
+}
+
+.weather-now-icon {
+  width: 11vmin;
+  height: 11vmin;
+  color: var(--accent);
+}
+
+.weather-temp {
+  margin: 0 3vmin 0 2.5vmin;
+  font-size: 11vmin;
+  font-weight: 300;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.weather-label {
+  font-size: 3.6vmin;
+}
+
+.weather-range {
+  margin-top: 0.8vmin;
+  color: var(--dim);
+  font-size: 2.6vmin;
+  white-space: nowrap;
+}
+
+.weather-days {
+  display: flex;
+}
+
+.weather-day {
+  width: 12.5vmin;
+  text-align: center;
+}
+
+.weather-day-name {
+  color: var(--dim);
+  font-size: 2.5vmin;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.weather-day-icon {
+  width: 5.6vmin;
+  height: 5.6vmin;
+  margin: 0.8vmin auto;
+}
+
+.weather-day-temps {
+  font-size: 2.6vmin;
+  white-space: nowrap;
+}
+
+.weather-day-precip {
+  min-height: 2.6vmin;
+  margin-top: 0.4vmin;
+  color: var(--dim);
+  font-size: 2vmin;
+}
+
+.weather-empty {
+  margin: 0;
+  color: var(--dim);
+  font-size: 3vmin;
+}
+
+/* Shown only after the server has been unreachable for a while. */
+#offline {
+  position: fixed;
+  top: 1.6vmin;
+  right: 1.6vmin;
+  width: 1.4vmin;
+  height: 1.4vmin;
+  border-radius: 50%;
+  background: #d9534f;
+}
