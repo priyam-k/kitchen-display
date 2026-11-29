@@ -74,12 +74,20 @@ function renderMenu(menu: Menu): void {
   const sections = el('div', 'menu-sections')
   for (const section of menu.sections) {
     const block = el('div', 'menu-section')
-    if (section.heading) block.appendChild(el('h2', 'menu-heading', section.heading))
+    // The heading shares a wrapper with the first item, so a column break
+    // can't strand it at the bottom of a column.
+    let target: HTMLElement = block
+    if (section.heading) {
+      target = el('div', 'menu-keep')
+      target.appendChild(el('h2', 'menu-heading', section.heading))
+      block.appendChild(target)
+    }
     for (const item of section.items) {
       const row = el('div', 'menu-item')
       row.appendChild(el('div', 'menu-name', item.name))
       if (item.note) row.appendChild(el('div', 'menu-note', item.note))
-      block.appendChild(row)
+      target.appendChild(row)
+      target = block
     }
     sections.appendChild(block)
   }
@@ -90,23 +98,40 @@ function renderMenu(menu: Menu): void {
   renderGallery(menu.images)
 }
 
-// Makes the menu text fit its tile, so a long menu is never cut off. In
-// order: shrink it a little, flow it into two columns, give it some of the
-// gallery's space, then shrink further. Below the floor it clips.
+const MIN_SCALE = 0.4
+
+// Lays the menu out for the shape of its tile and makes the text fit, so a
+// long menu is never cut off. The gallery goes beside the text in a wide
+// tile and above it in a tall one. Then, in order: shrink the text a little,
+// flow it into more columns, give it some of the gallery's space, and shrink
+// further. Below the floor it clips.
 function fitMenu(): void {
-  menuEl.classList.remove('two-col', 'compact')
+  menuEl.classList.remove('compact')
+  setColumns(1)
   menuEl.style.setProperty('--scale', '1')
-  if (menuBody.clientHeight === 0) return // hidden in this scene
-  if (shrinkMenuTo(0.75)) return
-  menuEl.classList.add('two-col')
-  if (shrinkMenuTo(0.75)) return
-  menuEl.classList.add('compact')
-  shrinkMenuTo(0.5)
+  if (menuEl.clientHeight === 0) return // hidden in this scene
+
+  // Above the text, the gallery gets under a third of the tile's height,
+  // which turns into a sliver once the tile is much wider than tall.
+  const aspect = menuEl.clientWidth / menuEl.clientHeight
+  menuEl.classList.toggle('wide', aspect > 1.7)
+  const maxColumns = aspect > 3 ? 3 : 2
+
+  for (let columns = 1; columns <= maxColumns; columns++) {
+    setColumns(columns)
+    if (shrinkMenuTo(0.75)) return
+  }
+  if (!menuGallery.hidden) menuEl.classList.add('compact')
+  shrinkMenuTo(MIN_SCALE)
+}
+
+function setColumns(count: number): void {
+  menuEl.style.setProperty('--cols', String(count))
 }
 
 /** Lowers the text scale from 1 until the menu fits; false if it never does. */
 function shrinkMenuTo(floor: number): boolean {
-  const fits = () => menuBody.scrollHeight <= menuBody.clientHeight
+  const fits = () => menuBody.scrollHeight <= menuBody.clientHeight && menuBody.scrollWidth <= menuBody.clientWidth
   let scale = 1
   menuEl.style.setProperty('--scale', '1')
   while (!fits() && scale > floor + 0.001) {
