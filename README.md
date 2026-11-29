@@ -5,7 +5,9 @@ fixed portrait layouts ("scenes") and is controlled from a phone or over HTTP.
 
 Widgets:
 
-- **Photos**: an existing [ImmichFrame](https://immichframe.online) instance, in an iframe.
+- **Photos**: an existing [Immich Kiosk](https://github.com/damongolding/immich-kiosk) instance, in
+  an iframe. Its slideshow settings (albums, people, clock, layout and so on) are set from the
+  control page.
 - **Menu**: a title, a few sections of items and up to six images, in one of
   several themes. Edited from the control page.
 - **Weather**: current conditions and a three-day forecast from [Open-Meteo](https://open-meteo.com).
@@ -26,11 +28,18 @@ There is no authentication. Keep it on the LAN.
 
 ## Configuration
 
-Set these in `compose.yaml`:
+Set these in `compose.yaml`. The API key is read from the environment, so
+put it in a `.env` file next to `compose.yaml` rather than in the file itself:
+
+```sh
+CONTROL_PANEL_IMMICH_API_KEY=...
+```
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `IMMICHFRAME_URL` | `http://192.168.1.112:8080` | Address the display loads photos from |
+| `KIOSK_URL` | `http://192.168.1.112:3000` | Immich Kiosk address the display loads photos from. The panel's browser must be able to reach it |
+| `IMMICH_URL` | `http://192.168.1.112:2283` | Immich server, read by this server for the album, people and tag lists |
+| `CONTROL_PANEL_IMMICH_API_KEY` | unset | Immich API key for those lists. Needs `album.read`, `person.read`, `tag.read` and `asset.view`. Without it the control page takes Immich IDs instead of names |
 | `WEATHER_LAT`, `WEATHER_LON` | unset | Forecast location in decimal degrees. Weather is off until both are set |
 | `WEATHER_UNITS` | `metric` | `metric` or `imperial` |
 | `ADDR` | `:8090` | Listen address |
@@ -50,10 +59,41 @@ Every mutation returns the full state document, the same one `GET /api/state` re
 | `PUT /api/scene/base` | `{"scene": "photos"}` | Change the default scene |
 | `GET /api/widgets/menu` | | The menu |
 | `PUT /api/widgets/menu` | `{"title": "Dinner", "text": "...", "theme": "bistro", "images": ["..."]}` | Update the menu. Fields left out are unchanged |
+| `GET /api/widgets/photos` | | The photo settings and the Kiosk address they produce |
+| `PUT /api/widgets/photos` | `{"settings": {"album": ["<id>"], "duration": 30}}` | Replace all photo settings. Anything left out goes back to Kiosk's default |
+| `PATCH /api/widgets/photos` | `{"settings": {"show_time": true, "duration": null}}` | Change only the settings named. `null` puts one back to Kiosk's default |
+| `GET /api/widgets/photos/options` | | Every supported setting, grouped as on the control page |
+| `GET /api/widgets/photos/library` | | Albums, named people and tags from Immich |
 | `GET /api/widgets/weather` | | The latest forecast, or `null` |
 
 Scenes: `photos`, `photos-weather`, `photos-menu`, `board` (photos, menu and
 weather) and `menu` (menu and weather).
+
+### Photos
+
+Immich Kiosk reads its settings from the query string of its address. The
+server keeps the settings and builds the address for the photos iframe, so a
+change reloads the slideshow on the panel with the new settings. The setting
+names are Kiosk's own URL parameters, the same ones its URL builder
+(`<kiosk>/url-builder/extended`) produces: `album`, `person`, `tag`,
+`exclude_album`, `duration`, `layout`, `show_time` and so on. A setting
+that isn't set is left out of the address and Kiosk falls back to its own
+configuration. Values can be strings, numbers or booleans, and lists for the
+settings that take several:
+
+```sh
+curl -X PATCH http://<host>:8090/api/widgets/photos \
+  -d '{"settings": {"album": ["favorites"], "show_time": true, "duration": 30}}'
+```
+
+`album` takes Immich album IDs or the keywords `all`, `owned`, `shared` and
+`favorites`. `person` and `tag` take Immich IDs. Query parameters already in
+`KIOSK_URL` (a `password`, for example) are kept.
+
+The Immich API key never reaches the browser: the server fetches the lists
+and passes thumbnails through.
+
+### Menu
 
 Menu text is one item per line. A line starting with `#` is a section
 heading, and ` - ` separates an item from its note:
@@ -108,7 +148,9 @@ go test ./...
 Layout:
 
 - `cmd/kitchen-display`: entrypoint and configuration
-- `internal/state`: scenes, overrides, menu, persistence
+- `internal/state`: scenes, overrides, menu, photo settings, persistence
+- `internal/kiosk`: the Immich Kiosk settings and how they become an address
+- `internal/immich`: Immich client for albums, people, tags and thumbnails
 - `internal/media`: storage for uploaded images
 - `internal/weather`: Open-Meteo client
 - `internal/server`: HTTP API, event stream, static files
@@ -117,7 +159,8 @@ Layout:
 Adding a scene means adding it to `internal/state/scenes.go` and giving it
 layout rules in `web/src/display.css`. Adding a menu theme means adding it to
 `internal/state/menu.go` and styling it in `web/src/menu-themes.css` (plus a
-swatch in `web/src/control.ts`).
+swatch in `web/src/control.ts`). Adding a Kiosk setting means adding it to
+`internal/kiosk/options.go`; the control page builds its form from that list.
 
 ## The display panel
 

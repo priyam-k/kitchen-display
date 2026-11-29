@@ -5,7 +5,12 @@ services:
     ports:
       - "8090:8090"
     environment:
-      IMMICHFRAME_URL: http://192.168.1.112:8080
+      # Immich Kiosk, as the display panel's browser reaches it.
+      KIOSK_URL: http://192.168.1.112:3000
+      # Immich itself, for the album, people and tag lists on the control page.
+      IMMICH_URL: http://192.168.1.112:2283
+      # Taken from the stack's .env file.
+      CONTROL_PANEL_IMMICH_API_KEY: ${CONTROL_PANEL_IMMICH_API_KEY:-}
       # Weather is off until a location is set (decimal degrees).
       # WEATHER_LAT: "0.00"
       # WEATHER_LON: "0.00"
