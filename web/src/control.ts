@@ -1,5 +1,6 @@
 import { send, subscribe } from './api'
 import type { State } from './api'
+import { createPhotosPanel } from './photos'
 
 function byId<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T
@@ -67,8 +68,24 @@ function updateMenuButtons(): void {
   menuRevert.disabled = !dirty
 }
 
+const PAGES = ['display', 'photos', 'menu']
+
+/** Shows one page of settings. The address remembers which, across reloads. */
+function showPage(id: string): void {
+  if (PAGES.indexOf(id) === -1) id = PAGES[0]
+  for (const page of Array.from(document.querySelectorAll<HTMLElement>('.page'))) {
+    page.hidden = page.dataset.page !== id
+  }
+  for (const tab of Array.from(document.querySelectorAll<HTMLElement>('#pages button'))) {
+    const on = tab.dataset.page === id
+    tab.classList.toggle('active', on)
+    tab.setAttribute('aria-selected', String(on))
+  }
+}
+
 function render(state: State): void {
   current = state
+  photosPanel.render(state)
 
   let detail = 'default scene'
   if (state.override) {
@@ -169,6 +186,8 @@ async function run(change: () => Promise<State>): Promise<boolean> {
   }
 }
 
+const photosPanel = createPhotosPanel(run)
+
 function setImages(images: string[]): Promise<boolean> {
   return run(() => send('PUT', '/api/widgets/menu', { images }))
 }
@@ -176,6 +195,7 @@ function setImages(images: string[]): Promise<boolean> {
 function showError(message: string): void {
   errorEl.textContent = message
   errorEl.hidden = false
+  errorEl.scrollIntoView({ block: 'nearest' })
 }
 
 /** Reads a photo, shrinks it and returns it as a JPEG data URI. */
@@ -233,6 +253,15 @@ imageFile.addEventListener('change', async () => {
     imageUploadLabel.textContent = 'Upload photos'
   }
 })
+
+for (const tab of Array.from(document.querySelectorAll<HTMLElement>('#pages button'))) {
+  tab.addEventListener('click', () => {
+    errorEl.hidden = true
+    history.replaceState(null, '', `#${tab.dataset.page}`)
+    showPage(tab.dataset.page || '')
+  })
+}
+showPage(location.hash.slice(1))
 
 clearBtn.addEventListener('click', () => {
   run(() => send('DELETE', '/api/scene'))

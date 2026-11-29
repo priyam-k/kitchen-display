@@ -13,6 +13,15 @@
         <p id="status" class="status">Connecting…</p>
       </header>
 
+      <nav id="pages" class="tabs" role="tablist" aria-label="Settings">
+        <button type="button" role="tab" data-page="display">Display</button>
+        <button type="button" role="tab" data-page="photos">Photos</button>
+        <button type="button" role="tab" data-page="menu">Menu</button>
+      </nav>
+
+      <p id="error" class="error" role="alert" hidden></p>
+
+      <div class="page" data-page="display">
       <section>
         <h2>Now showing</h2>
         <p id="now" class="now">—</p>
@@ -42,6 +51,31 @@
         </label>
       </section>
 
+      </div>
+
+      <div class="page" data-page="photos" hidden>
+        <p id="photos-notice" class="notice" hidden></p>
+        <nav id="photo-tabs" class="tabs sub" role="tablist" aria-label="Photo settings"></nav>
+        <div id="photo-fields"></div>
+        <section>
+          <h2>Slideshow address</h2>
+          <p class="hint">
+            What the display is loading now. Settings left on Default are not in the address, so Immich Kiosk
+            uses its own configuration for them.
+          </p>
+          <a id="photos-url" class="address" target="_blank" rel="noopener"></a>
+          <div class="actions">
+            <button id="photos-clear" type="button" disabled>Set all to default</button>
+            <button id="photos-reload" type="button">Reload Immich lists</button>
+          </div>
+        </section>
+        <div class="applybar">
+          <button id="photos-apply" type="button" class="primary" disabled>Apply to display</button>
+          <button id="photos-revert" type="button" disabled>Discard changes</button>
+        </div>
+      </div>
+
+      <div class="page" data-page="menu" hidden>
       <section>
         <h2>Menu</h2>
         <form id="menu-form">
@@ -82,8 +116,7 @@
           <span id="image-upload-label">Upload photos</span>
         </label>
       </section>
-
-      <p id="error" class="error" role="alert" hidden></p>
+      </div>
     </main>
     <script type="module" src="/src/control.ts"></script>
   </body>
