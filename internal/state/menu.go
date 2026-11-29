@@ -2,14 +2,55 @@ package state
 
 import "strings"
 
+// Theme is a visual style for the menu widget. The matching CSS lives in
+// web/src/menu-themes.css.
+type Theme struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+const DefaultTheme = "classic"
+
+var Themes = []Theme{
+	{ID: "classic", Label: "Classic"},
+	{ID: "bistro", Label: "Bistro"},
+	{ID: "noir", Label: "Noir"},
+	{ID: "chalkboard", Label: "Chalkboard"},
+	{ID: "diner", Label: "Diner"},
+}
+
+func ValidTheme(id string) bool {
+	for _, t := range Themes {
+		if t.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// MaxMenuImages is how many images the menu's gallery can lay out.
+const MaxMenuImages = 6
+
 // Menu is stored as free text and parsed for the display.
 //
 //	# Heading        starts a section
 //	Item - note      an item, with an optional note after " - "
+//
+// Images are URLs: either remote (http/https) or paths to uploaded media.
 type Menu struct {
 	Title    string        `json:"title"`
 	Text     string        `json:"text"`
+	Theme    string        `json:"theme"`
+	Images   []string      `json:"images"`
 	Sections []MenuSection `json:"sections"`
+}
+
+// MenuPatch changes the menu. Nil fields are left as they are.
+type MenuPatch struct {
+	Title  *string
+	Text   *string
+	Theme  *string
+	Images *[]string
 }
 
 type MenuSection struct {

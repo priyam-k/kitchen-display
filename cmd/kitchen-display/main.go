@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"kitchen-display/internal/media"
 	"kitchen-display/internal/server"
 	"kitchen-display/internal/state"
 	"kitchen-display/internal/weather"
@@ -41,6 +42,7 @@ func main() {
 		Addr: addr,
 		Handler: server.New(store, server.Config{
 			WebDir:         webDir,
+			Media:          media.New(filepath.Join(dataDir, "media")),
 			ImmichFrameURL: env("IMMICHFRAME_URL", "http://192.168.1.112:8080"),
 			Build:          strconv.FormatInt(time.Now().Unix(), 36),
 		}),

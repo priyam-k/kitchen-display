@@ -25,7 +25,9 @@ func TestDefaultsAndPersistence(t *testing.T) {
 	if err := s.SetBase("board"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SetMenu("Dinner", "# Mains\nDal - with rice"); err != nil {
+	title, text, theme := "Dinner", "# Mains\nDal - with rice", "noir"
+	images := []string{"https://example.com/dal.jpg"}
+	if err := s.UpdateMenu(MenuPatch{Title: &title, Text: &text, Theme: &theme, Images: &images}); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.SetOverride("menu", "test", 0); err != nil {
@@ -38,6 +40,34 @@ func TestDefaultsAndPersistence(t *testing.T) {
 	}
 	if len(snap.Menu.Sections) != 1 || snap.Menu.Sections[0].Items[0].Note != "with rice" {
 		t.Fatalf("menu = %+v", snap.Menu)
+	}
+	if snap.Menu.Theme != "noir" || !reflect.DeepEqual(snap.Menu.Images, images) {
+		t.Fatalf("menu style = %q %v", snap.Menu.Theme, snap.Menu.Images)
+	}
+}
+
+func TestUpdateMenuIsPartialAndValidated(t *testing.T) {
+	s := open(t, filepath.Join(t.TempDir(), "state.json"))
+	if m := s.Snapshot().Menu; m.Theme != DefaultTheme || m.Images == nil || len(m.Images) != 0 {
+		t.Fatalf("defaults = %+v", m)
+	}
+	title, theme := "Brunch", "bistro"
+	s.UpdateMenu(MenuPatch{Title: &title})
+	s.UpdateMenu(MenuPatch{Theme: &theme})
+	if m := s.Snapshot().Menu; m.Title != "Brunch" || m.Theme != "bistro" {
+		t.Fatalf("after partial updates = %+v", m)
+	}
+
+	bad := "neon"
+	if err := s.UpdateMenu(MenuPatch{Theme: &bad}); err != ErrUnknownTheme {
+		t.Errorf("theme err = %v", err)
+	}
+	many := make([]string, MaxMenuImages+1)
+	if err := s.UpdateMenu(MenuPatch{Images: &many}); err != ErrTooManyImages {
+		t.Errorf("images err = %v", err)
+	}
+	if m := s.Snapshot().Menu; m.Theme != "bistro" || len(m.Images) != 0 {
+		t.Fatalf("rejected updates changed the menu: %+v", m)
 	}
 }
 

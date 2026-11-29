@@ -2,7 +2,11 @@ package server
 
 import (
 	"bufio"
+	"bytes"
+	"encoding/base64"
 	"encoding/json"
+	"image"
+	"image/png"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -10,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"kitchen-display/internal/media"
 	"kitchen-display/internal/state"
 )
 
@@ -19,7 +24,12 @@ func setup(t *testing.T) (*httptest.Server, *state.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(New(store, Config{WebDir: t.TempDir(), ImmichFrameURL: "http://frame", Build: "b1"}))
+	srv := httptest.NewServer(New(store, Config{
+		WebDir:         t.TempDir(),
+		Media:          media.New(t.TempDir()),
+		ImmichFrameURL: "http://frame",
+		Build:          "b1",
+	}))
 	t.Cleanup(srv.Close)
 	return srv, store
 }
@@ -91,11 +101,103 @@ func TestMenu(t *testing.T) {
 		t.Fatalf("put = %d", code)
 	}
 	menu := st["menu"].(map[string]any)
-	if menu["title"] != "Dinner" || len(menu["sections"].([]any)) != 1 {
+	if menu["title"] != "Dinner" || len(menu["sections"].([]any)) != 1 || menu["theme"] != "classic" {
 		t.Fatalf("menu = %v", menu)
 	}
-	if code, m := do(t, "GET", srv.URL+"/api/widgets/menu", ""); code != 200 || m["title"] != "Dinner" {
+	if themes, _ := st["menuThemes"].([]any); len(themes) != len(state.Themes) {
+		t.Fatalf("menuThemes = %v", st["menuThemes"])
+	}
+
+	// A partial update leaves the other fields alone.
+	code, st = do(t, "PUT", srv.URL+"/api/widgets/menu", `{"theme":"noir"}`)
+	menu = st["menu"].(map[string]any)
+	if code != 200 || menu["theme"] != "noir" || menu["title"] != "Dinner" {
+		t.Fatalf("theme update = %d %v", code, menu)
+	}
+	if code, m := do(t, "GET", srv.URL+"/api/widgets/menu", ""); code != 200 || m["theme"] != "noir" {
 		t.Fatalf("get = %d %v", code, m)
+	}
+	if code, _ := do(t, "PUT", srv.URL+"/api/widgets/menu", `{"theme":"neon"}`); code != 400 {
+		t.Fatalf("bad theme = %d", code)
+	}
+}
+
+func pngDataURI(t *testing.T, size int) string {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, size, size))); err != nil {
+		t.Fatal(err)
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(buf.Bytes())
+}
+
+func menuImages(t *testing.T, st map[string]any) []string {
+	t.Helper()
+	var out []string
+	for _, v := range st["menu"].(map[string]any)["images"].([]any) {
+		out = append(out, v.(string))
+	}
+	return out
+}
+
+func TestMenuImages(t *testing.T) {
+	srv, _ := setup(t)
+	put := func(images ...string) (int, map[string]any) {
+		if images == nil {
+			images = []string{} // an empty list clears; null would mean "unchanged"
+		}
+		body, _ := json.Marshal(map[string]any{"images": images})
+		return do(t, "PUT", srv.URL+"/api/widgets/menu", string(body))
+	}
+	status := func(path string) int {
+		resp, err := http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	code, st := put("https://example.com/dal.jpg", pngDataURI(t, 2))
+	if code != 200 {
+		t.Fatalf("put = %d %v", code, st)
+	}
+	images := menuImages(t, st)
+	if len(images) != 2 || images[0] != "https://example.com/dal.jpg" || !strings.HasPrefix(images[1], "/media/") {
+		t.Fatalf("images = %v", images)
+	}
+	uploaded := images[1]
+	if status(uploaded) != 200 {
+		t.Fatal("uploaded image is not served")
+	}
+
+	// Keeping an upload by its path works; dropping it deletes the file.
+	if code, st = put(uploaded); code != 200 || len(menuImages(t, st)) != 1 {
+		t.Fatalf("keep = %d %v", code, st)
+	}
+	if code, st = put(); code != 200 || len(menuImages(t, st)) != 0 {
+		t.Fatalf("clear = %d %v", code, st)
+	}
+	if status(uploaded) != 404 {
+		t.Fatal("dropped image was not pruned")
+	}
+
+	for name, entry := range map[string]string{
+		"gone upload": uploaded,
+		"bad scheme":  "ftp://example.com/a.jpg",
+		"not a url":   "dal.jpg",
+		"not image":   "data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte("hello")),
+	} {
+		if code, _ := put(entry); code != 400 {
+			t.Errorf("%s = %d, want 400", name, code)
+		}
+	}
+	many := make([]string, state.MaxMenuImages+1)
+	for i := range many {
+		many[i] = "https://example.com/a.jpg"
+	}
+	if code, _ := put(many...); code != 400 {
+		t.Errorf("too many = %d, want 400", code)
 	}
 }
 

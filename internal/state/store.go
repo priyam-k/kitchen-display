@@ -15,7 +15,11 @@ import (
 	"kitchen-display/internal/weather"
 )
 
-var ErrUnknownScene = errors.New("unknown scene")
+var (
+	ErrUnknownScene  = errors.New("unknown scene")
+	ErrUnknownTheme  = errors.New("unknown menu theme")
+	ErrTooManyImages = fmt.Errorf("at most %d menu images", MaxMenuImages)
+)
 
 // Override temporarily replaces the base scene. A nil ExpiresAt means it
 // stays until cleared.
@@ -36,10 +40,12 @@ type Snapshot struct {
 
 // persisted is the on-disk shape. Weather is deliberately not saved.
 type persisted struct {
-	Base      string    `json:"base"`
-	Override  *Override `json:"override,omitempty"`
-	MenuTitle string    `json:"menuTitle"`
-	MenuText  string    `json:"menuText"`
+	Base       string    `json:"base"`
+	Override   *Override `json:"override,omitempty"`
+	MenuTitle  string    `json:"menuTitle"`
+	MenuText   string    `json:"menuText"`
+	MenuTheme  string    `json:"menuTheme"`
+	MenuImages []string  `json:"menuImages"`
 }
 
 type Store struct {
@@ -55,7 +61,7 @@ type Store struct {
 func Open(path string) (*Store, error) {
 	s := &Store{
 		path: path,
-		p:    persisted{Base: DefaultScene, MenuTitle: "Menu"},
+		p:    persisted{Base: DefaultScene, MenuTitle: "Menu", MenuTheme: DefaultTheme},
 		subs: map[chan struct{}]struct{}{},
 	}
 	data, err := os.ReadFile(path)
@@ -71,6 +77,12 @@ func Open(path string) (*Store, error) {
 	}
 	if !ValidScene(s.p.Base) {
 		s.p.Base = DefaultScene
+	}
+	if !ValidTheme(s.p.MenuTheme) {
+		s.p.MenuTheme = DefaultTheme
+	}
+	if len(s.p.MenuImages) > MaxMenuImages {
+		s.p.MenuImages = s.p.MenuImages[:MaxMenuImages]
 	}
 	if o := s.p.Override; o != nil {
 		expired := o.ExpiresAt != nil && !o.ExpiresAt.After(time.Now())
@@ -93,6 +105,8 @@ func (s *Store) Snapshot() Snapshot {
 		Menu: Menu{
 			Title:    s.p.MenuTitle,
 			Text:     s.p.MenuText,
+			Theme:    s.p.MenuTheme,
+			Images:   append([]string{}, s.p.MenuImages...),
 			Sections: ParseMenu(s.p.MenuText),
 		},
 		Weather: s.weather,
@@ -144,11 +158,29 @@ func (s *Store) ClearOverride() error {
 	return s.commitLocked()
 }
 
-func (s *Store) SetMenu(title, text string) error {
+// UpdateMenu applies the non-nil fields of patch. Image entries are taken as
+// given; the caller is responsible for them being displayable URLs.
+func (s *Store) UpdateMenu(patch MenuPatch) error {
+	if patch.Theme != nil && !ValidTheme(*patch.Theme) {
+		return ErrUnknownTheme
+	}
+	if patch.Images != nil && len(*patch.Images) > MaxMenuImages {
+		return ErrTooManyImages
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.p.MenuTitle = title
-	s.p.MenuText = text
+	if patch.Title != nil {
+		s.p.MenuTitle = *patch.Title
+	}
+	if patch.Text != nil {
+		s.p.MenuText = *patch.Text
+	}
+	if patch.Theme != nil {
+		s.p.MenuTheme = *patch.Theme
+	}
+	if patch.Images != nil {
+		s.p.MenuImages = append([]string{}, *patch.Images...)
+	}
 	return s.commitLocked()
 }
 
