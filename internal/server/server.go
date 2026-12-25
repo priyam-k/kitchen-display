@@ -20,6 +20,7 @@ import (
 	"kitchen-display/internal/kiosk"
 	"kitchen-display/internal/media"
 	"kitchen-display/internal/state"
+	"kitchen-display/internal/unsplash"
 )
 
 type Config struct {
@@ -31,6 +32,9 @@ type Config struct {
 	// Immich supplies the album, people and tag lists for the control page.
 	// Nil when no API key is configured; IDs then have to be typed in.
 	Immich *immich.Client
+	// Unsplash supplies the nature scenes. Nil when no access key is
+	// configured; the display then shows the Immich photos instead.
+	Unsplash *unsplash.Client
 	// Build identifies this server process. Pages reload themselves when it
 	// changes, so a redeploy reaches the display without touching it.
 	Build string
@@ -53,6 +57,9 @@ type fullState struct {
 	PhotosURL  string        `json:"photosUrl"`
 	Scenes     []state.Scene `json:"scenes"`
 	MenuThemes []state.Theme `json:"menuThemes"`
+	// NatureReady is false when there is no Unsplash access key.
+	NatureReady    bool            `json:"natureReady"`
+	NatureSubjects []state.Subject `json:"natureSubjects"`
 	state.Snapshot
 }
 
@@ -83,6 +90,9 @@ func New(store *state.Store, cfg Config) http.Handler {
 	mux.HandleFunc("GET /api/widgets/photos/defaults", s.getPhotoDefaults)
 	mux.HandleFunc("GET /api/widgets/photos/library", s.getPhotoLibrary)
 	mux.HandleFunc("GET /api/widgets/photos/thumbnail/{kind}/{id}", s.getPhotoThumbnail)
+	mux.HandleFunc("GET /api/widgets/nature", s.getNature)
+	mux.HandleFunc("PUT /api/widgets/nature", s.putNature)
+	mux.HandleFunc("GET /api/widgets/nature/photos", s.getNaturePhotos)
 	mux.HandleFunc("GET /api/widgets/weather", s.getWeather)
 	mux.Handle("GET "+media.URLPrefix, cfg.Media.Handler())
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
@@ -107,11 +117,13 @@ func New(store *state.Store, cfg Config) http.Handler {
 func (s *server) full() fullState {
 	snap := s.store.Snapshot()
 	return fullState{
-		Build:      s.cfg.Build,
-		PhotosURL:  s.photosURL(snap.Photos),
-		Scenes:     state.Scenes,
-		MenuThemes: state.Themes,
-		Snapshot:   snap,
+		Build:          s.cfg.Build,
+		PhotosURL:      s.photosURL(snap.Photos),
+		Scenes:         state.Scenes,
+		MenuThemes:     state.Themes,
+		NatureReady:    s.cfg.Unsplash != nil,
+		NatureSubjects: state.Subjects,
+		Snapshot:       snap,
 	}
 }
 
@@ -463,6 +475,53 @@ func (s *server) getPhotoThumbnail(w http.ResponseWriter, r *http.Request) {
 	io.Copy(w, io.LimitReader(resp.Body, maxThumbnail))
 }
 
+func (s *server) getNature(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, s.store.Snapshot().Nature)
+}
+
+// putNature updates the nature settings. Fields left out are unchanged.
+func (s *server) putNature(w http.ResponseWriter, r *http.Request) {
+	var patch state.NaturePatch
+	if readJSON(w, r, &patch, maxBody) {
+		s.finish(w, s.store.UpdateNature(patch))
+	}
+}
+
+// getNaturePhotos lists photos of the current subject for the display to show.
+func (s *server) getNaturePhotos(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.Unsplash == nil {
+		writeError(w, http.StatusServiceUnavailable, "the display server has no Unsplash access key (UNSPLASH_ACCESS_KEY)")
+		return
+	}
+	orientation := "portrait"
+	if r.URL.Query().Get("orientation") == "landscape" {
+		orientation = "landscape"
+	}
+	subject, _ := state.FindSubject(s.store.Snapshot().Nature.Subject)
+	photos, err := s.cfg.Unsplash.Photos(r.Context(), subject.Query, orientation)
+	if err != nil {
+		log.Printf("nature photos: %v", err)
+		writeError(w, http.StatusBadGateway, unsplashProblem(err))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"photos": photos})
+}
+
+// unsplashProblem words a failed Unsplash call for the control page.
+func unsplashProblem(err error) string {
+	var ue *unsplash.Error
+	if !errors.As(err, &ue) {
+		return "couldn't get photos from Unsplash"
+	}
+	switch ue.Status {
+	case http.StatusUnauthorized:
+		return "Unsplash rejected the access key"
+	case http.StatusForbidden, http.StatusTooManyRequests:
+		return "Unsplash refused the request, most likely because this hour's request limit is used up"
+	}
+	return fmt.Sprintf("Unsplash answered with an error (HTTP %d)", ue.Status)
+}
+
 func (s *server) getWeather(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.store.Snapshot().Weather)
 }
@@ -473,6 +532,8 @@ func (s *server) finish(w http.ResponseWriter, err error) {
 	case errors.Is(err, state.ErrUnknownScene),
 		errors.Is(err, state.ErrUnknownTheme),
 		errors.Is(err, state.ErrTooManyImages),
+		errors.Is(err, state.ErrUnknownSubject),
+		errors.Is(err, state.ErrNatureSeconds),
 		errors.Is(err, kiosk.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())
 		return

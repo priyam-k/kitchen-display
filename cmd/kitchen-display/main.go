@@ -18,6 +18,7 @@ import (
 	"kitchen-display/internal/media"
 	"kitchen-display/internal/server"
 	"kitchen-display/internal/state"
+	"kitchen-display/internal/unsplash"
 	"kitchen-display/internal/weather"
 )
 
@@ -35,6 +36,13 @@ func main() {
 		immichClient = &immich.Client{BaseURL: env("IMMICH_URL", "http://192.168.1.112:2283"), APIKey: key}
 	} else {
 		log.Print("Immich lists disabled: set CONTROL_PANEL_IMMICH_API_KEY to pick albums, people and tags by name")
+	}
+
+	var unsplashClient *unsplash.Client
+	if key := env("UNSPLASH_ACCESS_KEY", ""); key != "" {
+		unsplashClient = &unsplash.Client{AccessKey: key}
+	} else {
+		log.Print("nature photos disabled: set UNSPLASH_ACCESS_KEY to enable")
 	}
 
 	store, err := state.Open(filepath.Join(dataDir, "state.json"))
@@ -58,6 +66,7 @@ func main() {
 			Media:    media.New(filepath.Join(dataDir, "media")),
 			KioskURL: kioskURL,
 			Immich:   immichClient,
+			Unsplash: unsplashClient,
 			Build:    strconv.FormatInt(time.Now().Unix(), 36),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,

@@ -17,9 +17,11 @@ import (
 )
 
 var (
-	ErrUnknownScene  = errors.New("unknown scene")
-	ErrUnknownTheme  = errors.New("unknown menu theme")
-	ErrTooManyImages = fmt.Errorf("at most %d menu images", MaxMenuImages)
+	ErrUnknownScene   = errors.New("unknown scene")
+	ErrUnknownTheme   = errors.New("unknown menu theme")
+	ErrUnknownSubject = errors.New("unknown nature subject")
+	ErrNatureSeconds  = fmt.Errorf("seconds must be between %d and %d", MinNatureSeconds, MaxNatureSeconds)
+	ErrTooManyImages  = fmt.Errorf("at most %d menu images", MaxMenuImages)
 )
 
 // Override temporarily replaces the base scene. A nil ExpiresAt means it
@@ -37,6 +39,7 @@ type Snapshot struct {
 	Override *Override       `json:"override"`
 	Menu     Menu            `json:"menu"`
 	Photos   kiosk.Settings  `json:"photos"` // Immich Kiosk settings; never nil
+	Nature   Nature          `json:"nature"`
 	Weather  *weather.Report `json:"weather"`
 }
 
@@ -49,6 +52,7 @@ type persisted struct {
 	MenuTheme  string         `json:"menuTheme"`
 	MenuImages []string       `json:"menuImages"`
 	Photos     kiosk.Settings `json:"photos,omitempty"`
+	Nature     Nature         `json:"nature"`
 }
 
 type Store struct {
@@ -64,7 +68,7 @@ type Store struct {
 func Open(path string) (*Store, error) {
 	s := &Store{
 		path: path,
-		p:    persisted{Base: DefaultScene, MenuTitle: "Menu", MenuTheme: DefaultTheme},
+		p:    persisted{Base: DefaultScene, MenuTitle: "Menu", MenuTheme: DefaultTheme, Nature: defaultNature},
 		subs: map[chan struct{}]struct{}{},
 	}
 	data, err := os.ReadFile(path)
@@ -89,6 +93,12 @@ func Open(path string) (*Store, error) {
 	}
 	// Settings saved by an older version may no longer be valid; keep the rest.
 	s.p.Photos, _ = kiosk.Normalize(s.p.Photos)
+	if _, ok := FindSubject(s.p.Nature.Subject); !ok {
+		s.p.Nature.Subject = DefaultSubject
+	}
+	if !validNatureSeconds(s.p.Nature.Seconds) {
+		s.p.Nature.Seconds = defaultNature.Seconds
+	}
 	if o := s.p.Override; o != nil {
 		expired := o.ExpiresAt != nil && !o.ExpiresAt.After(time.Now())
 		if expired || !ValidScene(o.Scene) {
@@ -115,6 +125,7 @@ func (s *Store) Snapshot() Snapshot {
 			Sections: ParseMenu(s.p.MenuText),
 		},
 		Photos:  copySettings(s.p.Photos),
+		Nature:  s.p.Nature,
 		Weather: s.weather,
 	}
 	if o := s.p.Override; o != nil {

@@ -17,6 +17,7 @@ import (
 	"kitchen-display/internal/immich"
 	"kitchen-display/internal/media"
 	"kitchen-display/internal/state"
+	"kitchen-display/internal/unsplash"
 )
 
 func setup(t *testing.T) (*httptest.Server, *state.Store) {
@@ -358,5 +359,46 @@ func TestPhotoLibrary(t *testing.T) {
 	plain, _ := setup(t)
 	if code, lib := do(t, "GET", plain.URL+"/api/widgets/photos/library", ""); code != 200 || lib["configured"] != false {
 		t.Fatalf("unconfigured = %d %v", code, lib)
+	}
+}
+
+func TestNature(t *testing.T) {
+	srv, _ := setup(t)
+	code, st := do(t, "PUT", srv.URL+"/api/widgets/nature", `{"subject":"forest","seconds":30}`)
+	nature, _ := st["nature"].(map[string]any)
+	if code != 200 || nature["subject"] != "forest" || nature["seconds"] != 30.0 || nature["clock"] != true {
+		t.Fatalf("put = %d %v", code, nature)
+	}
+	for _, body := range []string{`{"subject":"cities"}`, `{"seconds":1}`, `{"seconds":"soon"}`} {
+		if code, _ := do(t, "PUT", srv.URL+"/api/widgets/nature", body); code != 400 {
+			t.Errorf("%s = %d, want 400", body, code)
+		}
+	}
+	// Without a key the scenes still exist; there are just no photos.
+	if code, body := do(t, "GET", srv.URL+"/api/widgets/nature/photos", ""); code != 503 || body["error"] == nil || st["natureReady"] != false {
+		t.Fatalf("no key = %d %v", code, body)
+	}
+
+	queries := make(chan string, 1)
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		queries <- r.URL.Query().Get("query") + "/" + r.URL.Query().Get("orientation")
+		w.Write([]byte(`[{"id":"a","urls":{"raw":"https://images.unsplash.com/a"},"user":{"name":"Asha"}}]`))
+	}))
+	defer fake.Close()
+	store, err := state.Open(filepath.Join(t.TempDir(), "state.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	keyed := httptest.NewServer(New(store, Config{
+		WebDir: t.TempDir(), Media: media.New(t.TempDir()), KioskURL: "http://kiosk:3000",
+		Unsplash: &unsplash.Client{AccessKey: "k", BaseURL: fake.URL},
+	}))
+	defer keyed.Close()
+	code, body := do(t, "GET", keyed.URL+"/api/widgets/nature/photos?orientation=landscape", "")
+	if photos, _ := body["photos"].([]any); code != 200 || len(photos) != 1 {
+		t.Fatalf("photos = %d %v", code, body)
+	}
+	if got := <-queries; got != "nature landscape/landscape" {
+		t.Fatalf("query = %q", got)
 	}
 }
