@@ -1,6 +1,7 @@
 import { subscribe } from './api'
 import type { Menu, State, Weather } from './api'
 import { icon } from './icons'
+import { createNature } from './nature'
 
 const stage = document.getElementById('stage') as HTMLElement
 const frame = document.getElementById('photos-frame') as HTMLIFrameElement
@@ -186,8 +187,27 @@ function renderWeather(weather: Weather | null): void {
   weatherEl.appendChild(days)
 }
 
+// Without photos from Unsplash (no key, no internet, limit used up) a nature
+// scene shows the Immich photos instead.
+const NATURE_FALLBACK: Record<string, string> = {
+  nature: 'photos',
+  'nature-weather': 'photos-weather',
+  'nature-menu': 'photos-menu',
+  'nature-board': 'board',
+}
+let latest: State | null = null
+let natureAvailable = true
+const nature = createNature(document.getElementById('nature') as HTMLElement, (available) => {
+  natureAvailable = available
+  if (latest) render(latest)
+})
+
 function render(state: State): void {
-  stage.dataset.scene = state.scene
+  latest = state
+  const isNature = NATURE_FALLBACK[state.scene] !== undefined
+  const showNature = isNature && state.natureReady && natureAvailable
+  stage.dataset.scene = isNature && !showNature ? NATURE_FALLBACK[state.scene] : state.scene
+  nature.update(state.nature, showNature)
   renderPhotos(state.photosUrl)
   renderMenu(state.menu)
   renderWeather(state.weather)

@@ -1,4 +1,4 @@
-import { send, subscribe } from './api'
+import { load, send, subscribe } from './api'
 import type { State } from './api'
 import { createPhotosPanel } from './photos'
 
@@ -27,6 +27,10 @@ const imageUrlForm = byId<HTMLFormElement>('image-url-form')
 const imageUrl = byId<HTMLInputElement>('image-url')
 const imageFile = byId<HTMLInputElement>('image-file')
 const imageUploadLabel = byId('image-upload-label')
+const natureNotice = byId('nature-notice')
+const natureSubject = byId<HTMLSelectElement>('nature-subject')
+const natureSeconds = byId<HTMLSelectElement>('nature-seconds')
+const natureClock = byId<HTMLButtonElement>('nature-clock')
 const errorEl = byId('error')
 
 const MAX_IMAGES = 6
@@ -81,7 +85,7 @@ function updateMenuButtons(): void {
   menuRevert.disabled = !dirty
 }
 
-const PAGES = ['display', 'photos', 'menu']
+const PAGES = ['display', 'photos', 'nature', 'menu']
 
 /** Shows one page of settings. The address remembers which, across reloads. */
 function showPage(id: string): void {
@@ -89,6 +93,7 @@ function showPage(id: string): void {
   for (const page of Array.from(document.querySelectorAll<HTMLElement>('.page'))) {
     page.hidden = page.dataset.page !== id
   }
+  if (id === 'nature') checkNature()
   for (const tab of Array.from(document.querySelectorAll<HTMLElement>('#pages button'))) {
     const on = tab.dataset.page === id
     tab.classList.toggle('active', on)
@@ -97,9 +102,37 @@ function showPage(id: string): void {
   }
 }
 
+/** Says on the Nature page why there would be no photos, if that's so. */
+async function checkNature(): Promise<void> {
+  let problem = ''
+  try {
+    await load('/api/widgets/nature/photos')
+  } catch (err) {
+    problem = (err as Error).message
+  }
+  natureNotice.textContent = `No nature photos right now: ${problem}. The Nature scenes show your Immich photos until this is fixed.`
+  natureNotice.hidden = problem === ''
+}
+
+function renderNature(state: State): void {
+  natureSubject.textContent = ''
+  for (const subject of state.natureSubjects) {
+    natureSubject.appendChild(new Option(subject.label, subject.id))
+  }
+  natureSubject.value = state.nature.subject
+  // The API takes any duration, so the current one may not be in the list.
+  const seconds = String(state.nature.seconds)
+  if (!Array.from(natureSeconds.options).some((o) => o.value === seconds)) {
+    natureSeconds.appendChild(new Option(`${seconds} seconds`, seconds))
+  }
+  natureSeconds.value = seconds
+  natureClock.setAttribute('aria-checked', String(state.nature.clock))
+}
+
 function render(state: State): void {
   current = state
   photosPanel.render(state)
+  renderNature(state)
 
   let detail = 'This is the default scene.'
   if (state.override) {
@@ -306,6 +339,19 @@ showPage(location.hash.slice(1))
 
 clearBtn.addEventListener('click', () => {
   run(() => send('DELETE', '/api/scene'))
+})
+
+natureSubject.addEventListener('change', async () => {
+  if (await run(() => send('PUT', '/api/widgets/nature', { subject: natureSubject.value }))) checkNature()
+})
+
+natureSeconds.addEventListener('change', () => {
+  run(() => send('PUT', '/api/widgets/nature', { seconds: Number(natureSeconds.value) }))
+})
+
+natureClock.addEventListener('click', () => {
+  const clock = natureClock.getAttribute('aria-checked') !== 'true'
+  run(() => send('PUT', '/api/widgets/nature', { clock }))
 })
 
 baseSelect.addEventListener('change', () => {

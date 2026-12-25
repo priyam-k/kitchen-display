@@ -11,6 +11,8 @@ services:
       IMMICH_URL: http://192.168.1.112:2283
       # Taken from the stack's .env file.
       CONTROL_PANEL_IMMICH_API_KEY: ${CONTROL_PANEL_IMMICH_API_KEY:-}
+      # Unsplash access key for the nature scenes, also from .env.
+      UNSPLASH_ACCESS_KEY: ${UNSPLASH_ACCESS_KEY:-}
       # Weather is off until a location is set (decimal degrees).
       # WEATHER_LAT: "0.00"
       # WEATHER_LON: "0.00"

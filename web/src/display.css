@@ -57,23 +57,37 @@ body {
   display: flex;
 }
 
+#stage[data-scene='nature'] #nature,
+#stage[data-scene='nature-weather'] #nature {
+  display: block;
+  flex: 1 1 0;
+}
+#stage[data-scene='nature-weather'] #weather {
+  display: flex;
+}
+
+#stage[data-scene='nature-menu'] #nature,
 #stage[data-scene='photos-menu'] #photos {
   display: block;
   height: 55vh;
 }
+#stage[data-scene='nature-menu'] #menu,
 #stage[data-scene='photos-menu'] #menu {
   display: flex;
   flex: 1 1 0;
 }
 
+#stage[data-scene='nature-board'] #nature,
 #stage[data-scene='board'] #photos {
   display: block;
   height: 45vh;
 }
+#stage[data-scene='nature-board'] #menu,
 #stage[data-scene='board'] #menu {
   display: flex;
   flex: 1 1 0;
 }
+#stage[data-scene='nature-board'] #weather,
 #stage[data-scene='board'] #weather {
   display: flex;
 }
@@ -94,6 +108,68 @@ body {
   height: 100%;
   border: 0;
   background: #000;
+}
+
+/* Nature: photos stacked on top of each other, the newest fading in. */
+
+#nature {
+  position: relative;
+  background: #000;
+}
+.nature-photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-position: center;
+  background-size: cover;
+  opacity: 0;
+  transition: opacity 1.5s ease-in-out;
+}
+.nature-photo.shown {
+  opacity: 1;
+}
+/* Photos can be any brightness, so the text sits on a soft shade. */
+.nature-clock {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  padding: 4vmin 5vmin 12vmin;
+  background: linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0));
+  color: #fff;
+}
+.nature-clock[hidden] {
+  display: none;
+}
+.nature-time {
+  font-size: 13vmin;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.nature-date {
+  margin-top: 0.5vmin;
+  font-size: 4vmin;
+}
+.nature-credit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 8vmin 3vmin 2vmin;
+  background: linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.4));
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 1.9vmin;
+  text-align: right;
+}
+.nature-credit:empty {
+  display: none;
+}
+.nature-credit a {
+  color: inherit;
+  text-decoration: none;
 }
 
 /* Menu: an optional image gallery above the text. This is the structure and

@@ -30,6 +30,13 @@
             <span>Photos</span>
             <span id="photos-pending" class="nav-pending" hidden></span>
           </button>
+          <button type="button" data-page="nature">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="m2.500 15.500 5-8.500 3.200 5.400 2-3.200 4.800 6.300z" />
+              <circle cx="14" cy="5" r="1.700" />
+            </svg>
+            <span>Nature</span>
+          </button>
           <button type="button" data-page="menu">
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <rect x="4" y="2.5" width="12" height="15" rx="1.5" />
@@ -133,6 +140,51 @@
             <button id="photos-revert" type="button">Discard</button>
             <button id="photos-apply" type="button" class="primary">Apply to display</button>
           </div>
+        </div>
+
+        <div class="page" data-page="nature" hidden>
+          <header class="page-head">
+            <h1>Nature</h1>
+            <p>Photos from Unsplash instead of your own. Put them up from Display with one of the Nature scenes.</p>
+          </header>
+
+          <p id="nature-notice" class="notice" hidden></p>
+
+          <section>
+            <div class="section-head"><h2>Slideshow</h2></div>
+            <div class="group">
+              <div class="row stack">
+                <div class="row-main"><label class="row-label" for="nature-subject">Subject</label></div>
+                <div class="row-control"><select id="nature-subject"></select></div>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <label class="row-label" for="nature-seconds">Duration</label>
+                  <div class="row-help">How long each photo stays on screen.</div>
+                </div>
+                <div class="row-control">
+                  <select id="nature-seconds">
+                    <option value="15">15 seconds</option>
+                    <option value="30">30 seconds</option>
+                    <option value="60">1 minute</option>
+                    <option value="300">5 minutes</option>
+                    <option value="900">15 minutes</option>
+                    <option value="3600">1 hour</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row">
+                <div class="row-main">
+                  <span class="row-label">Clock</span>
+                  <div class="row-help">Show the time and date over the photo.</div>
+                </div>
+                <div class="row-control">
+                  <button id="nature-clock" type="button" class="switch plain" role="switch" aria-label="Clock"></button>
+                </div>
+              </div>
+            </div>
+            <p class="section-help">Changes show right away.</p>
+          </section>
         </div>
 
         <div class="page" data-page="menu" hidden>

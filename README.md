@@ -8,6 +8,8 @@ Widgets:
 - **Photos**: an existing [Immich Kiosk](https://github.com/damongolding/immich-kiosk) instance, in
   an iframe. Its slideshow settings (albums, people, clock, layout and so on) are set from the
   control page.
+- **Nature**: a slideshow of nature photos from [Unsplash](https://unsplash.com), in the same
+  tile positions as Photos.
 - **Menu**: a title, a few sections of items and up to six images, in one of
   several themes. Edited from the control page.
 - **Weather**: current conditions and a three-day forecast from [Open-Meteo](https://open-meteo.com).
@@ -28,11 +30,12 @@ There is no authentication. Keep it on the LAN.
 
 ## Configuration
 
-Set these in `compose.yaml`. The API key is read from the environment, so
-put it in a `.env` file next to `compose.yaml` rather than in the file itself:
+Set these in `compose.yaml`. The keys are read from the environment, so
+put them in a `.env` file next to `compose.yaml` rather than in the file itself:
 
 ```sh
 CONTROL_PANEL_IMMICH_API_KEY=...
+UNSPLASH_ACCESS_KEY=...
 ```
 
 | Variable | Default | Purpose |
@@ -40,6 +43,7 @@ CONTROL_PANEL_IMMICH_API_KEY=...
 | `KIOSK_URL` | `http://192.168.1.112:3000` | Immich Kiosk address the display loads photos from. The panel's browser must be able to reach it |
 | `IMMICH_URL` | `http://192.168.1.112:2283` | Immich server, read by this server for the album, people and tag lists |
 | `CONTROL_PANEL_IMMICH_API_KEY` | unset | Immich API key for those lists. Needs `album.read`, `person.read`, `tag.read` and `asset.view`. Without it the control page takes Immich IDs instead of names |
+| `UNSPLASH_ACCESS_KEY` | unset | Unsplash Access Key for the nature scenes (the Secret Key isn't used). Without it they show the Immich photos |
 | `WEATHER_LAT`, `WEATHER_LON` | unset | Forecast location in decimal degrees. Weather is off until both are set |
 | `WEATHER_UNITS` | `metric` | `metric` or `imperial` |
 | `ADDR` | `:8090` | Listen address |
@@ -65,10 +69,14 @@ Every mutation returns the full state document, the same one `GET /api/state` re
 | `GET /api/widgets/photos/options` | | Every supported setting, grouped as on the control page |
 | `GET /api/widgets/photos/defaults` | | What each setting falls back to: this Kiosk's own configuration, or Kiosk's stock defaults if that can't be read |
 | `GET /api/widgets/photos/library` | | Albums, named people and tags from Immich |
+| `GET /api/widgets/nature` | | The nature settings |
+| `PUT /api/widgets/nature` | `{"subject": "forest", "seconds": 60, "clock": true}` | Update the nature settings. Fields left out are unchanged |
+| `GET /api/widgets/nature/photos` | | The photos the display is choosing from. `?orientation=` is `portrait` or `landscape` |
 | `GET /api/widgets/weather` | | The latest forecast, or `null` |
 
 Scenes: `photos`, `photos-weather`, `photos-menu`, `board` (photos, menu and
-weather) and `menu` (menu and weather).
+weather) and `menu` (menu and weather). `nature`, `nature-weather`,
+`nature-menu` and `nature-board` are the same layouts with nature photos.
 
 ### Photos
 
@@ -97,6 +105,18 @@ they follow Kiosk's `config.yaml`.
 
 The Immich API key never reaches the browser: the server fetches the lists
 and passes thumbnails through.
+
+### Nature
+
+Subjects: `nature`, `mountains`, `forest`, `ocean`, `water`, `flowers`,
+`wildlife` and `sky`. `seconds` is 10 to 3600.
+
+The server gets photo lists from Unsplash 30 at a time, only while a nature
+scene is showing, which stays well inside a free key's 50 requests an hour.
+The images load on the panel straight from Unsplash with the photographer's
+name, as its API guidelines require, so the panel needs internet access. If
+Unsplash can't be used, the display shows the Immich photos in the same
+place and tries again every five minutes.
 
 ### Menu
 
@@ -158,6 +178,7 @@ Layout:
 - `internal/immich`: Immich client for albums, people, tags and thumbnails
 - `internal/media`: storage for uploaded images
 - `internal/weather`: Open-Meteo client
+- `internal/unsplash`: Unsplash client for the nature scenes
 - `internal/server`: HTTP API, event stream, static files
 - `web`: the display and control pages (vanilla TypeScript, built with Vite)
 

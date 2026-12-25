@@ -106,6 +106,22 @@ export interface PhotoLibrary {
   errors: Record<string, string>
 }
 
+/** Settings of the nature scenes. */
+export interface Nature {
+  subject: string
+  /** How long each photo stays on screen. */
+  seconds: number
+  clock: boolean
+}
+
+export interface NaturePhoto {
+  id: string
+  url: string
+  color: string
+  photographer: string
+  profile: string
+}
+
 export interface State {
   build: string
   /** The Kiosk address with the photo settings applied. */
@@ -113,6 +129,10 @@ export interface State {
   photos: PhotoSettings
   scenes: Scene[]
   menuThemes: Theme[]
+  /** False when the server has no Unsplash access key. */
+  natureReady: boolean
+  natureSubjects: Theme[]
+  nature: Nature
   scene: string
   base: string
   override: Override | null

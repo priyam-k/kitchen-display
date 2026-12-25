@@ -13,10 +13,12 @@ const DefaultScene = "photos"
 var Scenes = []Scene{
 	{ID: "photos", Label: "Photos", Widgets: []string{"photos"}},
 	{ID: "photos-weather", Label: "Photos + weather", Widgets: []string{"photos", "weather"}},
-	{ID: "nature", Label: "Nature", Widgets: []string{"nature"}},
-	{ID: "nature-weather", Label: "Nature + weather", Widgets: []string{"nature", "weather"}},
 	{ID: "photos-menu", Label: "Photos + menu", Widgets: []string{"photos", "menu"}},
 	{ID: "board", Label: "Photos + menu + weather", Widgets: []string{"photos", "menu", "weather"}},
+	{ID: "nature", Label: "Nature", Widgets: []string{"nature"}},
+	{ID: "nature-weather", Label: "Nature + weather", Widgets: []string{"nature", "weather"}},
+	{ID: "nature-menu", Label: "Nature + menu", Widgets: []string{"nature", "menu"}},
+	{ID: "nature-board", Label: "Nature + menu + weather", Widgets: []string{"nature", "menu", "weather"}},
 	{ID: "menu", Label: "Menu + weather", Widgets: []string{"menu", "weather"}},
 }
 

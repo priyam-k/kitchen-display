@@ -403,6 +403,7 @@ select {
 .switch[aria-checked='true']::after {
   transform: translateX(18px);
 }
+.switch.plain[aria-checked='true'],
 .row.set .switch[aria-checked='true'] {
   background: var(--accent);
   border-color: var(--accent);
@@ -784,6 +785,14 @@ img.thumb.blank {
   background: var(--accent);
   opacity: 0.75;
 }
+/* A mountain, to tell nature from the family photos. */
+.d-nature {
+  flex: 5 1 0;
+  background: linear-gradient(to bottom right, transparent 49%, var(--accent) 50%) left bottom / 50.5% 65% no-repeat,
+    linear-gradient(to bottom left, transparent 49%, var(--accent) 50%) right bottom / 50.5% 65% no-repeat,
+    var(--accent-soft);
+  opacity: 0.85;
+}
 .d-menu {
   flex: 4 1 0;
   background: repeating-linear-gradient(var(--inherit) 0 2px, transparent 2px 6px);
@@ -812,7 +821,7 @@ img.thumb.blank {
 
 .scenes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 10px;
 }
 .scene {
