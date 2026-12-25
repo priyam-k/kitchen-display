@@ -85,30 +85,26 @@ func plain(values []string) []Option {
 var Tabs = []Tab{
 	{ID: "source", Label: "Source", Sections: []Section{
 		{Label: "Albums", Fields: []Field{
-			{Param: "album", Label: "Albums", Kind: KindAlbums,
-				Help: "Show photos from these albums.",
+			{Param: "album", Label: "Show these albums", Kind: KindAlbums,
 				Options: []Option{
 					{Value: "all", Label: "All albums"},
 					{Value: "owned", Label: "Owned albums"},
 					{Value: "shared", Label: "Shared albums"},
 					{Value: "favorites", Label: "Favorites"},
 				}},
-			{Param: "exclude_album", Label: "Excluded albums", Kind: KindAlbums,
-				Help: "Never show photos from these albums."},
+			{Param: "exclude_album", Label: "Never show these albums", Kind: KindAlbums},
 			choice("album_order", "Album order", "The order photos from an album are shown in.",
 				"random", "newest", "oldest"),
 		}},
 		{Label: "People", Fields: []Field{
-			{Param: "person", Label: "People", Kind: KindPeople, Help: "Show photos of these people."},
+			{Param: "person", Label: "Show these people", Kind: KindPeople},
 			toggle("require_all_people", "Require all people",
 				"Only show photos where all the selected people appear together."),
-			{Param: "exclude_person", Label: "Excluded people", Kind: KindPeople,
-				Help: "Never show photos of these people."},
+			{Param: "exclude_person", Label: "Never show these people", Kind: KindPeople},
 		}},
 		{Label: "Tags", Fields: []Field{
-			{Param: "tag", Label: "Tags", Kind: KindTags, Help: "Show photos with these tags."},
-			{Param: "exclude_tag", Label: "Excluded tags", Kind: KindTags,
-				Help: "Never show photos with these tags."},
+			{Param: "tag", Label: "Show these tags", Kind: KindTags},
+			{Param: "exclude_tag", Label: "Never show these tags", Kind: KindTags},
 		}},
 		{Label: "Filters", Fields: []Field{
 			number("rating", "Rating", "Only show photos with this star rating. -1 shows any.", "", -1, 5),
@@ -131,7 +127,7 @@ var Tabs = []Tab{
 			choice("transition", "Transition", "How one photo changes to the next.",
 				"none", "fade", "cross-fade"),
 		}},
-		{Label: "Layout", Fields: []Field{
+		{Label: "Arrangement", Fields: []Field{
 			choice("layout", "Layout", "How photos are arranged on the screen.",
 				"single", "portrait", "landscape", "splitview", "splitview-landscape"),
 			choice("image_fit", "Image fit", "How a photo fits its space.", "none", "contain", "cover"),

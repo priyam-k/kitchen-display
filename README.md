@@ -63,6 +63,7 @@ Every mutation returns the full state document, the same one `GET /api/state` re
 | `PUT /api/widgets/photos` | `{"settings": {"album": ["<id>"], "duration": 30}}` | Replace all photo settings. Anything left out goes back to Kiosk's default |
 | `PATCH /api/widgets/photos` | `{"settings": {"show_time": true, "duration": null}}` | Change only the settings named. `null` puts one back to Kiosk's default |
 | `GET /api/widgets/photos/options` | | Every supported setting, grouped as on the control page |
+| `GET /api/widgets/photos/defaults` | | What each setting falls back to: this Kiosk's own configuration, or Kiosk's stock defaults if that can't be read |
 | `GET /api/widgets/photos/library` | | Albums, named people and tags from Immich |
 | `GET /api/widgets/weather` | | The latest forecast, or `null` |
 
@@ -89,6 +90,10 @@ curl -X PATCH http://<host>:8090/api/widgets/photos \
 `album` takes Immich album IDs or the keywords `all`, `owned`, `shared` and
 `favorites`. `person` and `tag` take Immich IDs. Query parameters already in
 `KIOSK_URL` (a `password`, for example) are kept.
+
+The control page shows the value Kiosk itself uses for every setting that
+isn't changed there. The server reads those from Kiosk's `/config` page, so
+they follow Kiosk's `config.yaml`.
 
 The Immich API key never reaches the browser: the server fetches the lists
 and passes thumbnails through.

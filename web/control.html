@@ -7,117 +7,202 @@
     <link rel="stylesheet" href="/src/control.css" />
   </head>
   <body>
-    <main>
-      <header>
-        <h1>Kitchen display</h1>
-        <p id="status" class="status">Connecting…</p>
-      </header>
-
-      <nav id="pages" class="tabs" role="tablist" aria-label="Settings">
-        <button type="button" role="tab" data-page="display">Display</button>
-        <button type="button" role="tab" data-page="photos">Photos</button>
-        <button type="button" role="tab" data-page="menu">Menu</button>
-      </nav>
-
-      <p id="error" class="error" role="alert" hidden></p>
-
-      <div class="page" data-page="display">
-      <section>
-        <h2>Now showing</h2>
-        <p id="now" class="now">—</p>
-        <button id="clear" type="button" hidden>Back to default</button>
-      </section>
-
-      <section>
-        <h2>Show</h2>
-        <label class="field">
-          <span>For</span>
-          <select id="ttl">
-            <option value="0">Until I change it</option>
-            <option value="1800">30 minutes</option>
-            <option value="3600" selected>1 hour</option>
-            <option value="7200">2 hours</option>
-            <option value="14400">4 hours</option>
-          </select>
-        </label>
-        <div id="scenes" class="scenes"></div>
-      </section>
-
-      <section>
-        <h2>Default scene</h2>
-        <label class="field">
-          <span>When nothing else is showing</span>
-          <select id="base"></select>
-        </label>
-      </section>
-
-      </div>
-
-      <div class="page" data-page="photos" hidden>
-        <p id="photos-notice" class="notice" hidden></p>
-        <nav id="photo-tabs" class="tabs sub" role="tablist" aria-label="Photo settings"></nav>
-        <div id="photo-fields"></div>
-        <section>
-          <h2>Slideshow address</h2>
-          <p class="hint">
-            What the display is loading now. Settings left on Default are not in the address, so Immich Kiosk
-            uses its own configuration for them.
-          </p>
-          <a id="photos-url" class="address" target="_blank" rel="noopener"></a>
-          <div class="actions">
-            <button id="photos-clear" type="button" disabled>Set all to default</button>
-            <button id="photos-reload" type="button">Reload Immich lists</button>
-          </div>
-        </section>
-        <div class="applybar">
-          <button id="photos-apply" type="button" class="primary" disabled>Apply to display</button>
-          <button id="photos-revert" type="button" disabled>Discard changes</button>
+    <div class="app">
+      <aside class="side">
+        <div class="brand">
+          <span class="brand-name">Kitchen display</span>
+          <span id="status" class="status"><span class="status-dot"></span><span id="status-text">Connecting…</span></span>
         </div>
-      </div>
+        <nav id="pages" class="nav" aria-label="Sections">
+          <button type="button" data-page="display">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="5.5" y="2.5" width="9" height="15" rx="1.5" />
+              <path d="M5.5 11.5h9" />
+            </svg>
+            <span>Display</span>
+          </button>
+          <button type="button" data-page="photos">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="2.5" y="4" width="15" height="12" rx="2" />
+              <circle cx="7" cy="8.2" r="1.3" />
+              <path d="m3.5 14.5 4-4 3 3 2.5-2.500 3.500 3.500" />
+            </svg>
+            <span>Photos</span>
+            <span id="photos-pending" class="nav-pending" hidden></span>
+          </button>
+          <button type="button" data-page="menu">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="4" y="2.5" width="12" height="15" rx="1.5" />
+              <path d="M7 7h6M7 10h6M7 13h3.500" />
+            </svg>
+            <span>Menu</span>
+          </button>
+        </nav>
+        <a class="side-link" href="/" target="_blank" rel="noopener">Open the display</a>
+      </aside>
 
-      <div class="page" data-page="menu" hidden>
-      <section>
-        <h2>Menu</h2>
-        <form id="menu-form">
-          <label class="field">
-            <span>Title</span>
-            <input id="menu-title" type="text" maxlength="80" autocomplete="off" />
-          </label>
-          <label class="field">
-            <span>Items</span>
-            <textarea id="menu-text" rows="12" spellcheck="true"></textarea>
-          </label>
-          <p class="hint">
-            One item per line. Start a line with <code>#</code> for a section heading, and add
-            <code> - </code> before a note, like <code>Dal - with rice</code>.
+      <main>
+        <p id="error" class="toast" role="alert" hidden></p>
+
+        <div class="page" data-page="display">
+          <header class="page-head">
+            <h1>Display</h1>
+            <p>What the kitchen screen is showing, and what it goes back to.</p>
+          </header>
+
+          <section class="now">
+            <div id="now-diagram" class="diagram large"></div>
+            <div class="now-text">
+              <p class="now-kicker">Now showing</p>
+              <p id="now" class="now-scene">—</p>
+              <p id="now-detail" class="now-detail"></p>
+              <button id="clear" type="button" hidden>Back to default</button>
+            </div>
+          </section>
+
+          <section>
+            <div class="section-head">
+              <h2>Show something else</h2>
+              <label class="for">
+                <span>for</span>
+                <select id="ttl">
+                  <option value="1800">30 minutes</option>
+                  <option value="3600" selected>1 hour</option>
+                  <option value="7200">2 hours</option>
+                  <option value="14400">4 hours</option>
+                  <option value="0">until I change it</option>
+                </select>
+              </label>
+            </div>
+            <div id="scenes" class="scenes"></div>
+          </section>
+
+          <section>
+            <div class="section-head"><h2>Default scene</h2></div>
+            <div class="group">
+              <div class="row stack">
+                <div class="row-main">
+                  <label class="row-label" for="base">When nothing else is showing</label>
+                  <div class="row-help">The screen returns to this when a timed scene runs out.</div>
+                </div>
+                <div class="row-control"><select id="base"></select></div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div class="page" data-page="photos" hidden>
+          <header class="page-head">
+            <h1>Photos</h1>
+            <p>
+              The slideshow is Immich Kiosk. Every setting shows what Kiosk uses by itself until you change it
+              here.
+            </p>
+          </header>
+
+          <p id="photos-notice" class="notice" hidden></p>
+
+          <nav id="photo-tabs" class="subtabs" role="tablist" aria-label="Photo settings"></nav>
+          <p class="legend">
+            <span class="key"></span>Kiosk's own setting <span class="key set"></span>Changed here
           </p>
-          <div class="actions">
-            <button id="menu-save" type="submit" class="primary" disabled>Save menu</button>
-            <button id="menu-revert" type="button" disabled>Discard changes</button>
+
+          <div id="photo-fields"></div>
+
+          <section>
+            <div class="section-head"><h2>Slideshow address</h2></div>
+            <div class="group">
+              <div class="row wide">
+                <div class="row-main">
+                  <div class="row-help">
+                    What the screen is loading now. Only settings changed here are in the address.
+                  </div>
+                </div>
+                <a id="photos-url" class="address" target="_blank" rel="noopener"></a>
+                <p id="photos-source" class="row-help"></p>
+                <div class="button-row">
+                  <button id="photos-clear" type="button" disabled>Undo every change</button>
+                  <button id="photos-reload" type="button">Reload from Immich and Kiosk</button>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <div id="applybar" class="applybar" hidden>
+            <span id="apply-count" class="applybar-text"></span>
+            <button id="photos-revert" type="button">Discard</button>
+            <button id="photos-apply" type="button" class="primary">Apply to display</button>
           </div>
-        </form>
-      </section>
+        </div>
 
-      <section>
-        <h2>Menu style</h2>
-        <div id="themes" class="themes"></div>
-      </section>
+        <div class="page" data-page="menu" hidden>
+          <header class="page-head">
+            <h1>Menu</h1>
+            <p>What the menu says and how it looks on the screen.</p>
+          </header>
 
-      <section>
-        <h2>Menu images</h2>
-        <div id="images" class="images"></div>
-        <p id="images-hint" class="hint"></p>
-        <form id="image-url-form" class="inline">
-          <input id="image-url" type="url" placeholder="https://…/photo.jpg" aria-label="Image address" required />
-          <button type="submit">Add</button>
-        </form>
-        <label id="image-upload" class="upload">
-          <input id="image-file" type="file" accept="image/*" multiple />
-          <span id="image-upload-label">Upload photos</span>
-        </label>
-      </section>
+          <section>
+            <div class="section-head"><h2>Dishes</h2></div>
+            <form id="menu-form" class="group pad">
+              <label class="field">
+                <span>Title</span>
+                <input id="menu-title" type="text" maxlength="80" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span>Items</span>
+                <textarea id="menu-text" rows="12" spellcheck="true"></textarea>
+              </label>
+              <p class="row-help">
+                One item per line. Start a line with <code>#</code> for a section heading, and put
+                <code> - </code> before a note, like <code>Dal - with rice</code>.
+              </p>
+              <div class="button-row">
+                <button id="menu-save" type="submit" class="primary" disabled>Save menu</button>
+                <button id="menu-revert" type="button" disabled>Discard changes</button>
+              </div>
+            </form>
+          </section>
+
+          <section>
+            <div class="section-head"><h2>Style</h2></div>
+            <div id="themes" class="themes"></div>
+          </section>
+
+          <section>
+            <div class="section-head">
+              <h2>Images</h2>
+              <span id="images-hint" class="section-note"></span>
+            </div>
+            <div id="images" class="images"></div>
+            <div class="group pad">
+              <form id="image-url-form" class="inline">
+                <input id="image-url" type="url" placeholder="https://…/photo.jpg" aria-label="Image address" required />
+                <button type="submit">Add</button>
+              </form>
+              <label id="image-upload" class="upload">
+                <input id="image-file" type="file" accept="image/*" multiple />
+                <span id="image-upload-label">Upload photos</span>
+              </label>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+
+    <dialog id="picker" class="sheet" aria-labelledby="picker-title">
+      <div class="sheet-head">
+        <h2 id="picker-title"></h2>
+        <button id="picker-close" type="button" class="primary">Done</button>
       </div>
-    </main>
+      <input id="picker-search" type="search" autocomplete="off" />
+      <p id="picker-note" class="sheet-note" hidden></p>
+      <div id="picker-list" class="picker-list"></div>
+      <form id="picker-add" class="inline" hidden>
+        <input id="picker-id" type="text" placeholder="Immich ID" aria-label="Immich ID" required />
+        <button type="submit">Add</button>
+      </form>
+    </dialog>
+
     <script type="module" src="/src/control.ts"></script>
   </body>
 </html>

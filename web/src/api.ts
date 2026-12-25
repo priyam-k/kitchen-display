@@ -72,6 +72,8 @@ export interface PhotoField {
   min?: number
   max?: number
   placeholder?: string
+  /** What a number counts, e.g. "sec". */
+  unit?: string
 }
 
 export interface PhotoSection {

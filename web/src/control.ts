@@ -7,7 +7,10 @@ function byId<T extends HTMLElement>(id: string): T {
 }
 
 const statusEl = byId('status')
+const statusText = byId('status-text')
 const nowEl = byId('now')
+const nowDetail = byId('now-detail')
+const nowDiagram = byId('now-diagram')
 const clearBtn = byId<HTMLButtonElement>('clear')
 const ttlSelect = byId<HTMLSelectElement>('ttl')
 const scenesEl = byId('scenes')
@@ -22,7 +25,6 @@ const imagesEl = byId('images')
 const imagesHint = byId('images-hint')
 const imageUrlForm = byId<HTMLFormElement>('image-url-form')
 const imageUrl = byId<HTMLInputElement>('image-url')
-const imageUpload = byId('image-upload')
 const imageFile = byId<HTMLInputElement>('image-file')
 const imageUploadLabel = byId('image-upload-label')
 const errorEl = byId('error')
@@ -49,6 +51,17 @@ let savedText = ''
 function sceneLabel(state: State, id: string): string {
   const scene = state.scenes.find((s) => s.id === id)
   return scene ? scene.label : id
+}
+
+/** Draws a scene as a small portrait screen with its widgets stacked. */
+function drawScene(target: HTMLElement, state: State, id: string): void {
+  target.textContent = ''
+  const scene = state.scenes.find((s) => s.id === id)
+  for (const widget of scene ? scene.widgets : []) {
+    const block = document.createElement('span')
+    block.className = `d-${widget}`
+    target.appendChild(block)
+  }
 }
 
 function formatTime(iso: string): string {
@@ -79,7 +92,8 @@ function showPage(id: string): void {
   for (const tab of Array.from(document.querySelectorAll<HTMLElement>('#pages button'))) {
     const on = tab.dataset.page === id
     tab.classList.toggle('active', on)
-    tab.setAttribute('aria-selected', String(on))
+    if (on) tab.setAttribute('aria-current', 'page')
+    else tab.removeAttribute('aria-current')
   }
 }
 
@@ -87,20 +101,41 @@ function render(state: State): void {
   current = state
   photosPanel.render(state)
 
-  let detail = 'default scene'
+  let detail = 'This is the default scene.'
   if (state.override) {
-    detail = state.override.expiresAt ? `until ${formatTime(state.override.expiresAt)}` : 'until changed'
+    detail = state.override.expiresAt
+      ? `Until ${formatTime(state.override.expiresAt)}, then ${sceneLabel(state, state.base)}.`
+      : 'Until you change it.'
   }
-  nowEl.textContent = `${sceneLabel(state, state.scene)} — ${detail}`
+  nowEl.textContent = sceneLabel(state, state.scene)
+  nowDetail.textContent = detail
+  drawScene(nowDiagram, state, state.scene)
   clearBtn.hidden = !state.override
-  clearBtn.textContent = `Back to default (${sceneLabel(state, state.base)})`
+  clearBtn.textContent = `Go back to ${sceneLabel(state, state.base)}`
 
   scenesEl.textContent = ''
   for (const scene of state.scenes) {
+    const active = scene.id === state.scene
     const button = document.createElement('button')
     button.type = 'button'
-    button.textContent = scene.label
-    if (scene.id === state.scene) button.className = 'active'
+    button.className = active ? 'scene active' : 'scene'
+    button.setAttribute('aria-pressed', String(active))
+    const diagram = document.createElement('span')
+    diagram.className = 'diagram'
+    drawScene(diagram, state, scene.id)
+    const text = document.createElement('span')
+    const name = document.createElement('span')
+    name.className = 'scene-name'
+    name.textContent = scene.label
+    text.appendChild(name)
+    if (active) {
+      const note = document.createElement('span')
+      note.className = 'scene-state'
+      note.textContent = 'On screen'
+      text.appendChild(note)
+    }
+    button.appendChild(diagram)
+    button.appendChild(text)
     button.addEventListener('click', () => {
       run(() => send('PUT', '/api/scene', { scene: scene.id, ttl: Number(ttlSelect.value), source: 'control' }))
     })
@@ -120,16 +155,20 @@ function render(state: State): void {
   for (const theme of state.menuThemes) {
     const button = document.createElement('button')
     button.type = 'button'
-    if (theme.id === state.menu.theme) button.className = 'active'
-    const colors = THEME_SWATCH[theme.id]
-    if (colors) {
-      const swatch = document.createElement('span')
-      swatch.className = 'swatch'
-      swatch.style.background = colors[0]
-      swatch.style.borderColor = colors[1]
-      button.appendChild(swatch)
-    }
-    button.appendChild(document.createTextNode(theme.label))
+    const active = theme.id === state.menu.theme
+    button.className = active ? 'theme active' : 'theme'
+    button.setAttribute('aria-pressed', String(active))
+    const [paper, ink] = THEME_SWATCH[theme.id] || ['#222', '#fff']
+    const preview = document.createElement('span')
+    preview.className = 'theme-preview'
+    preview.style.background = paper
+    preview.style.color = ink
+    for (let line = 0; line < 4; line++) preview.appendChild(document.createElement('i'))
+    const name = document.createElement('span')
+    name.className = 'theme-name'
+    name.textContent = theme.label
+    button.appendChild(preview)
+    button.appendChild(name)
     button.addEventListener('click', () => {
       run(() => send('PUT', '/api/widgets/menu', { theme: theme.id }))
     })
@@ -147,7 +186,8 @@ function render(state: State): void {
     img.src = src
     const remove = document.createElement('button')
     remove.type = 'button'
-    remove.textContent = 'Remove'
+    remove.textContent = '×'
+    remove.setAttribute('aria-label', `Remove image ${index + 1}`)
     remove.addEventListener('click', () => {
       setImages(images.filter((_, i) => i !== index))
     })
@@ -158,10 +198,10 @@ function render(state: State): void {
   const full = images.length >= MAX_IMAGES
   imagesHint.textContent =
     images.length === 0
-      ? `Add up to ${MAX_IMAGES} images by address or from your photos.`
-      : `${images.length} of ${MAX_IMAGES}. With three or more, the first is shown largest.`
-  imageUrlForm.hidden = full
-  imageUpload.hidden = full
+      ? `Up to ${MAX_IMAGES}`
+      : `${images.length} of ${MAX_IMAGES}${images.length > 2 ? ', the first is shown largest' : ''}`
+  const adder = imageUrlForm.parentElement as HTMLElement
+  adder.hidden = full
 
   // Don't overwrite a menu someone is in the middle of editing.
   const dirty = menuDirty()
@@ -259,6 +299,7 @@ for (const tab of Array.from(document.querySelectorAll<HTMLElement>('#pages butt
     errorEl.hidden = true
     history.replaceState(null, '', `#${tab.dataset.page}`)
     showPage(tab.dataset.page || '')
+    window.scrollTo(0, 0)
   })
 }
 showPage(location.hash.slice(1))
@@ -301,7 +342,7 @@ menuForm.addEventListener('submit', async (e) => {
 subscribe(
   (state) => render(state),
   (connected) => {
-    statusEl.textContent = connected ? 'Connected' : 'Reconnecting…'
+    statusText.textContent = connected ? 'Connected' : 'Reconnecting…'
     statusEl.className = connected ? 'status ok' : 'status'
   },
 )
