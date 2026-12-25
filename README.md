@@ -10,6 +10,7 @@ Widgets:
   control page.
 - **Nature**: a slideshow of nature photos from [Unsplash](https://unsplash.com), in the same
   tile positions as Photos.
+- **Website**: any website, full screen in a sandboxed frame.
 - **Menu**: a title, a few sections of items and up to six images, in one of
   several themes. Edited from the control page.
 - **Weather**: current conditions and a three-day forecast from [Open-Meteo](https://open-meteo.com).
@@ -72,11 +73,15 @@ Every mutation returns the full state document, the same one `GET /api/state` re
 | `GET /api/widgets/nature` | | The nature settings |
 | `PUT /api/widgets/nature` | `{"subject": "forest", "seconds": 60, "clock": true}` | Update the nature settings. Fields left out are unchanged |
 | `GET /api/widgets/nature/photos` | | The photos the display is choosing from. `?orientation=` is `portrait` or `landscape` |
+| `GET /api/widgets/web` | | The website's address |
+| `PUT /api/widgets/web` | `{"url": "https://example.com"}` | Set the website, and reload it if it's showing. Show it with the `web` scene |
+| `GET /api/widgets/web/check` | | Whether the current site can be shown in a frame. `problem` is empty if so |
 | `GET /api/widgets/weather` | | The latest forecast, or `null` |
 
 Scenes: `photos`, `photos-weather`, `photos-menu`, `board` (photos, menu and
 weather) and `menu` (menu and weather). `nature`, `nature-weather`,
 `nature-menu` and `nature-board` are the same layouts with nature photos.
+`web` is the website, full screen.
 
 ### Photos
 
@@ -117,6 +122,17 @@ The images load on the panel straight from Unsplash with the photographer's
 name, as its API guidelines require, so the panel needs internet access. If
 Unsplash can't be used, the display shows the Immich photos in the same
 place and tries again every five minutes.
+
+### Website
+
+The site runs in a sandboxed iframe: it can use scripts, forms and its own
+cookies, but can't open pop-ups or tabs, navigate the display away, show
+alert boxes or download files. The frame is removed when another scene is
+shown, and starts from the set address each time.
+
+Many sites forbid being framed (`X-Frame-Options` or `frame-ancestors`). The
+browser enforces that and the display can't get around it; the control page
+warns when it is the case.
 
 ### Menu
 

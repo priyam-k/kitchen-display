@@ -31,6 +31,11 @@ const natureNotice = byId('nature-notice')
 const natureSubject = byId<HTMLSelectElement>('nature-subject')
 const natureSeconds = byId<HTMLSelectElement>('nature-seconds')
 const natureClock = byId<HTMLButtonElement>('nature-clock')
+const webNotice = byId('web-notice')
+const webForm = byId<HTMLFormElement>('web-form')
+const webUrl = byId<HTMLInputElement>('web-url')
+const webShow = byId<HTMLButtonElement>('web-show')
+const webHide = byId<HTMLButtonElement>('web-hide')
 const errorEl = byId('error')
 
 const MAX_IMAGES = 6
@@ -85,7 +90,7 @@ function updateMenuButtons(): void {
   menuRevert.disabled = !dirty
 }
 
-const PAGES = ['display', 'photos', 'nature', 'menu']
+const PAGES = ['display', 'photos', 'nature', 'web', 'menu']
 
 /** Shows one page of settings. The address remembers which, across reloads. */
 function showPage(id: string): void {
@@ -94,6 +99,7 @@ function showPage(id: string): void {
     page.hidden = page.dataset.page !== id
   }
   if (id === 'nature') checkNature()
+  if (id === 'web') checkWeb()
   for (const tab of Array.from(document.querySelectorAll<HTMLElement>('#pages button'))) {
     const on = tab.dataset.page === id
     tab.classList.toggle('active', on)
@@ -112,6 +118,32 @@ async function checkNature(): Promise<void> {
   }
   natureNotice.textContent = `No nature photos right now: ${problem}. The Nature scenes show your Immich photos until this is fixed.`
   natureNotice.hidden = problem === ''
+}
+
+/** Warns on the Website page if the current site won't work in a frame. */
+async function checkWeb(): Promise<void> {
+  webNotice.hidden = true
+  const result = await load<{ url: string; problem: string }>('/api/widgets/web/check').catch(() => null)
+  // The site may have been changed while this was being checked.
+  if (!result || (current && result.url !== current.web.url)) return
+  webNotice.textContent = result.problem
+  webNotice.hidden = result.problem === ''
+}
+
+function updateWebButton(): void {
+  const onScreen = current !== null && current.scene === 'web'
+  const same = current !== null && webUrl.value.trim() === current.web.url
+  webShow.textContent = onScreen && same ? 'Reload from the start' : 'Show on display'
+  webShow.disabled = webUrl.value.trim() === ''
+}
+
+let savedWebUrl = ''
+function renderWeb(state: State): void {
+  // Leave an address someone is typing alone.
+  if (webUrl.value === savedWebUrl) webUrl.value = state.web.url
+  savedWebUrl = state.web.url
+  webHide.hidden = state.scene !== 'web' || !state.override
+  updateWebButton()
 }
 
 function renderNature(state: State): void {
@@ -133,6 +165,7 @@ function render(state: State): void {
   current = state
   photosPanel.render(state)
   renderNature(state)
+  renderWeb(state)
 
   let detail = 'This is the default scene.'
   if (state.override) {
@@ -352,6 +385,24 @@ natureSeconds.addEventListener('change', () => {
 natureClock.addEventListener('click', () => {
   const clock = natureClock.getAttribute('aria-checked') !== 'true'
   run(() => send('PUT', '/api/widgets/nature', { clock }))
+})
+
+webUrl.addEventListener('input', updateWebButton)
+
+webForm.addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const url = webUrl.value.trim()
+  // Count it as saved, so the box is refilled with what the server stored.
+  savedWebUrl = webUrl.value
+  if (!(await run(() => send('PUT', '/api/widgets/web', { url })))) return
+  checkWeb()
+  if (current && current.scene !== 'web') {
+    run(() => send('PUT', '/api/scene', { scene: 'web', ttl: 0, source: 'control' }))
+  }
+})
+
+webHide.addEventListener('click', () => {
+  run(() => send('DELETE', '/api/scene'))
 })
 
 baseSelect.addEventListener('change', () => {

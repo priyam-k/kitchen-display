@@ -2,6 +2,7 @@ import { subscribe } from './api'
 import type { Menu, State, Weather } from './api'
 import { icon } from './icons'
 import { createNature } from './nature'
+import { createWebsite } from './website'
 
 const stage = document.getElementById('stage') as HTMLElement
 const frame = document.getElementById('photos-frame') as HTMLIFrameElement
@@ -202,11 +203,15 @@ const nature = createNature(document.getElementById('nature') as HTMLElement, (a
   if (latest) render(latest)
 })
 
+const website = createWebsite(document.getElementById('web') as HTMLElement)
+
 function render(state: State): void {
   latest = state
   const isNature = NATURE_FALLBACK[state.scene] !== undefined
   const showNature = isNature && state.natureReady && natureAvailable
   stage.dataset.scene = isNature && !showNature ? NATURE_FALLBACK[state.scene] : state.scene
+  if (state.scene === 'web' && !state.web.url) stage.dataset.scene = 'photos' // nothing to show yet
+  website.update(state.web, stage.dataset.scene === 'web')
   nature.update(state.nature, showNature)
   renderPhotos(state.photosUrl)
   renderMenu(state.menu)

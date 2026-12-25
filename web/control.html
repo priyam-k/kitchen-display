@@ -37,6 +37,13 @@
             </svg>
             <span>Nature</span>
           </button>
+          <button type="button" data-page="web">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <rect x="2.500" y="3.500" width="15" height="13" rx="2" />
+              <path d="M2.500 7.500h15M5 5.500h.01M7.200 5.500h.01" />
+            </svg>
+            <span>Website</span>
+          </button>
           <button type="button" data-page="menu">
             <svg viewBox="0 0 20 20" aria-hidden="true">
               <rect x="4" y="2.5" width="12" height="15" rx="1.5" />
@@ -184,6 +191,32 @@
               </div>
             </div>
             <p class="section-help">Changes show right away.</p>
+          </section>
+        </div>
+
+        <div class="page" data-page="web" hidden>
+          <header class="page-head">
+            <h1>Website</h1>
+            <p>Put any website on the screen. You can still click around in it there.</p>
+          </header>
+
+          <p id="web-notice" class="notice" hidden></p>
+
+          <section>
+            <form id="web-form" class="group pad" novalidate>
+              <label class="field">
+                <span>Address</span>
+                <input id="web-url" type="url" inputmode="url" placeholder="example.com" autocomplete="off" autocapitalize="off" spellcheck="false" />
+              </label>
+              <div class="button-row">
+                <button id="web-show" type="submit" class="primary">Show on display</button>
+                <button id="web-hide" type="button" hidden>Take it down</button>
+              </div>
+            </form>
+            <p class="section-help">
+              The site can't open pop-ups or tabs, show alert boxes, download files or take over the display. It
+              stops completely when another scene is shown.
+            </p>
           </section>
         </div>
 

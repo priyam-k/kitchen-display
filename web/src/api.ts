@@ -122,6 +122,12 @@ export interface NaturePhoto {
   profile: string
 }
 
+/** The website scene. `rev` changes whenever the site should be loaded afresh. */
+export interface Web {
+  url: string
+  rev: number
+}
+
 export interface State {
   build: string
   /** The Kiosk address with the photo settings applied. */
@@ -133,6 +139,7 @@ export interface State {
   natureReady: boolean
   natureSubjects: Theme[]
   nature: Nature
+  web: Web
   scene: string
   base: string
   override: Override | null

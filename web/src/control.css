@@ -793,6 +793,12 @@ img.thumb.blank {
     var(--accent-soft);
   opacity: 0.85;
 }
+/* A browser window: a bar above a page. */
+.d-web {
+  flex: 1 1 0;
+  background: linear-gradient(var(--inherit), var(--inherit)) top / 100% 7px no-repeat, var(--accent-soft);
+  border: 1px solid var(--inherit);
+}
 .d-menu {
   flex: 4 1 0;
   background: repeating-linear-gradient(var(--inherit) 0 2px, transparent 2px 6px);
@@ -1048,9 +1054,11 @@ textarea {
   }
   .nav button {
     flex: 1 1 0;
+    flex-direction: column;
     justify-content: center;
-    gap: 7px;
-    padding: 9px 4px 10px;
+    gap: 3px;
+    padding: 6px 2px 8px;
+    font-size: 13px;
     border-bottom: 2px solid transparent;
     border-radius: 0;
   }
@@ -1058,8 +1066,14 @@ textarea {
     background: none;
     border-bottom-color: var(--text);
   }
+  .nav button {
+    position: relative;
+  }
   .nav-pending {
-    margin-left: 0;
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 14px);
+    margin: 0;
   }
   main {
     padding: 22px 16px 28px;

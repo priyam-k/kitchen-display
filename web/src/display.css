@@ -66,6 +66,11 @@ body {
   display: flex;
 }
 
+#stage[data-scene='web'] #web {
+  display: block;
+  flex: 1 1 0;
+}
+
 #stage[data-scene='nature-menu'] #nature,
 #stage[data-scene='photos-menu'] #photos {
   display: block;
@@ -102,7 +107,8 @@ body {
 
 /* Photos */
 
-#photos-frame {
+#photos-frame,
+#web iframe {
   display: block;
   width: 100%;
   height: 100%;
