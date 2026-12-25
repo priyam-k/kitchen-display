@@ -80,6 +80,7 @@ func New(store *state.Store, cfg Config) http.Handler {
 	mux.HandleFunc("PUT /api/widgets/photos", s.putPhotos)
 	mux.HandleFunc("PATCH /api/widgets/photos", s.patchPhotos)
 	mux.HandleFunc("GET /api/widgets/photos/options", s.getPhotoOptions)
+	mux.HandleFunc("GET /api/widgets/photos/defaults", s.getPhotoDefaults)
 	mux.HandleFunc("GET /api/widgets/photos/library", s.getPhotoLibrary)
 	mux.HandleFunc("GET /api/widgets/photos/thumbnail/{kind}/{id}", s.getPhotoThumbnail)
 	mux.HandleFunc("GET /api/widgets/weather", s.getWeather)
@@ -335,6 +336,20 @@ func (s *server) patchPhotos(w http.ResponseWriter, r *http.Request) {
 
 func (s *server) getPhotoOptions(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"tabs": kiosk.Tabs})
+}
+
+// getPhotoDefaults reports what each setting falls back to when it isn't
+// set here: the Kiosk instance's own configuration if it can be read, and
+// Kiosk's stock defaults if not.
+func (s *server) getPhotoDefaults(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	values, err := kiosk.FetchDefaults(ctx, http.DefaultClient, s.cfg.KioskURL)
+	if err != nil {
+		log.Printf("kiosk defaults: %v", err)
+		values = kiosk.StockDefaults()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"fromKiosk": err == nil, "values": values})
 }
 
 // photoLibrary is what there is to choose from in Immich. A list that

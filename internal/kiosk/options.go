@@ -36,6 +36,8 @@ type Field struct {
 	Min         *int     `json:"min,omitempty"`
 	Max         *int     `json:"max,omitempty"`
 	Placeholder string   `json:"placeholder,omitempty"`
+	// Unit is what a number counts, for showing next to it.
+	Unit string `json:"unit,omitempty"`
 }
 
 type Section struct {
@@ -58,8 +60,8 @@ func choice(param, label, help string, values ...string) Field {
 	return Field{Param: param, Label: label, Help: help, Kind: KindChoice, Options: plain(values)}
 }
 
-func number(param, label, help, placeholder string, min, max int) Field {
-	f := Field{Param: param, Label: label, Help: help, Kind: KindNumber, Placeholder: placeholder, Min: &min}
+func number(param, label, help, unit string, min, max int) Field {
+	f := Field{Param: param, Label: label, Help: help, Kind: KindNumber, Unit: unit, Min: &min}
 	if max > min {
 		f.Max = &max
 	}
@@ -81,7 +83,7 @@ func plain(values []string) []Option {
 
 // Tabs is every supported setting, grouped the way the control page shows it.
 var Tabs = []Tab{
-	{ID: "source", Label: "Photos", Sections: []Section{
+	{ID: "source", Label: "Source", Sections: []Section{
 		{Label: "Albums", Fields: []Field{
 			{Param: "album", Label: "Albums", Kind: KindAlbums,
 				Help: "Show photos from these albums.",
@@ -109,23 +111,23 @@ var Tabs = []Tab{
 				Help: "Never show photos with these tags."},
 		}},
 		{Label: "Filters", Fields: []Field{
-			number("rating", "Rating", "Only show photos with this star rating.", "-1", -1, 5),
+			number("rating", "Rating", "Only show photos with this star rating. -1 shows any.", "", -1, 5),
 			toggle("memories", "Memories", "Show memories (photos from this day in past years)."),
 			number("past_memory_days", "Past memory days",
-				"Include memories from the last N days. 0 shows only today.", "0", 0, 360),
+				"Also include memories from the last few days. 0 shows only today's.", "days", 0, 360),
 			toggle("show_archived", "Include archived", "Allow archived photos to be shown."),
 		}},
 		{Label: "Video", Fields: []Field{
 			toggle("show_videos", "Show videos", ""),
 			toggle("live_photos", "Live photos", "Play live photos."),
 			number("live_photo_loop_delay", "Live photo loop delay",
-				"Seconds between each replay of a live photo.", "0", 0, 0),
+				"The pause between replays of a live photo.", "sec", 0, 0),
 			toggle("show_animated_gifs", "Show animated GIFs", ""),
 		}},
 	}},
 	{ID: "slideshow", Label: "Slideshow", Sections: []Section{
 		{Label: "Timing", Fields: []Field{
-			number("duration", "Duration", "Seconds each photo stays on screen.", "60", 0, 0),
+			number("duration", "Duration", "How long each photo stays on screen.", "sec", 0, 0),
 			choice("transition", "Transition", "How one photo changes to the next.",
 				"none", "fade", "cross-fade"),
 		}},
@@ -136,7 +138,7 @@ var Tabs = []Tab{
 			choice("image_effect", "Image effect", "Slow movement while a photo is shown.",
 				"none", "zoom", "smart-zoom"),
 			number("image_effect_amount", "Image effect amount",
-				"How strong the effect is, as a percentage.", "120", 100, 0),
+				"How strong the effect is. 100 is no movement.", "%", 100, 0),
 		}},
 		{Label: "Quality", Fields: []Field{
 			toggle("optimize_images", "Optimize", "Scale photos to fit the screen."),
@@ -180,16 +182,16 @@ var Tabs = []Tab{
 		}},
 		{Label: "Interface", Fields: []Field{
 			choice("theme", "Theme", "The style of the text over photos.", "fade", "solid", "bubble"),
-			number("font_size", "Font size", "Base text size as a percentage. 100 is normal.", "100", 100, 0),
+			number("font_size", "Font size", "Size of the text over photos. 100 is normal.", "%", 100, 0),
 			toggle("show_progress_bar", "Progress bar", "Show the time left for the current photo."),
 			choice("progress_bar_position", "Progress bar position", "", "top", "bottom"),
 		}},
 	}},
 	{ID: "advanced", Label: "Advanced", Sections: []Section{
 		{Label: "Burn-in protection", Fields: []Field{
-			number("burn_in_interval", "Interval", "Minutes between protection cycles. 0 turns it off.", "0", 0, 0),
-			number("burn_in_duration", "Duration", "Seconds each cycle lasts.", "30", 1, 0),
-			number("burn_in_opacity", "Opacity", "How far the text dims during a cycle, as a percentage.", "70", 0, 100),
+			number("burn_in_interval", "Interval", "Time between protection cycles. 0 turns it off.", "min", 0, 0),
+			number("burn_in_duration", "Duration", "How long each cycle lasts.", "sec", 1, 0),
+			number("burn_in_opacity", "Opacity", "How far the text dims during a cycle.", "%", 0, 100),
 		}},
 		{Label: "Controls", Fields: []Field{
 			toggle("hide_cursor", "Hide cursor", ""),

@@ -285,6 +285,12 @@ func TestPhotos(t *testing.T) {
 		t.Fatalf("reset = %d %v", code, st["photosUrl"])
 	}
 
+	// No Kiosk answers at the test address, so the stock defaults are served.
+	code, defaults := do(t, "GET", srv.URL+"/api/widgets/photos/defaults", "")
+	if values, _ := defaults["values"].(map[string]any); code != 200 || defaults["fromKiosk"] != false || values["duration"] == nil {
+		t.Fatalf("defaults = %d %v", code, defaults)
+	}
+
 	code, opts := do(t, "GET", srv.URL+"/api/widgets/photos/options", "")
 	if tabs, _ := opts["tabs"].([]any); code != 200 || len(tabs) == 0 {
 		t.Fatalf("options = %d %v", code, opts)
