@@ -20,6 +20,7 @@ var Scenes = []Scene{
 	{ID: "nature-menu", Label: "Nature + menu", Widgets: []string{"nature", "menu"}},
 	{ID: "nature-board", Label: "Nature + menu + weather", Widgets: []string{"nature", "menu", "weather"}},
 	{ID: "menu", Label: "Menu + weather", Widgets: []string{"menu", "weather"}},
+	{ID: "web", Label: "Website", Widgets: []string{"web"}},
 }
 
 func ValidScene(id string) bool {

@@ -93,6 +93,9 @@ func New(store *state.Store, cfg Config) http.Handler {
 	mux.HandleFunc("GET /api/widgets/nature", s.getNature)
 	mux.HandleFunc("PUT /api/widgets/nature", s.putNature)
 	mux.HandleFunc("GET /api/widgets/nature/photos", s.getNaturePhotos)
+	mux.HandleFunc("GET /api/widgets/web", s.getWeb)
+	mux.HandleFunc("PUT /api/widgets/web", s.putWeb)
+	mux.HandleFunc("GET /api/widgets/web/check", s.checkWeb)
 	mux.HandleFunc("GET /api/widgets/weather", s.getWeather)
 	mux.Handle("GET "+media.URLPrefix, cfg.Media.Handler())
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
@@ -533,6 +536,7 @@ func (s *server) finish(w http.ResponseWriter, err error) {
 		errors.Is(err, state.ErrUnknownTheme),
 		errors.Is(err, state.ErrTooManyImages),
 		errors.Is(err, state.ErrUnknownSubject),
+		errors.Is(err, state.ErrInvalidWebURL),
 		errors.Is(err, state.ErrNatureSeconds),
 		errors.Is(err, kiosk.ErrInvalid):
 		writeError(w, http.StatusBadRequest, err.Error())

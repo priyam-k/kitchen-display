@@ -19,6 +19,7 @@ import (
 var (
 	ErrUnknownScene   = errors.New("unknown scene")
 	ErrUnknownTheme   = errors.New("unknown menu theme")
+	ErrInvalidWebURL  = errors.New("not a web address")
 	ErrUnknownSubject = errors.New("unknown nature subject")
 	ErrNatureSeconds  = fmt.Errorf("seconds must be between %d and %d", MinNatureSeconds, MaxNatureSeconds)
 	ErrTooManyImages  = fmt.Errorf("at most %d menu images", MaxMenuImages)
@@ -40,6 +41,7 @@ type Snapshot struct {
 	Menu     Menu            `json:"menu"`
 	Photos   kiosk.Settings  `json:"photos"` // Immich Kiosk settings; never nil
 	Nature   Nature          `json:"nature"`
+	Web      Web             `json:"web"`
 	Weather  *weather.Report `json:"weather"`
 }
 
@@ -53,6 +55,7 @@ type persisted struct {
 	MenuImages []string       `json:"menuImages"`
 	Photos     kiosk.Settings `json:"photos,omitempty"`
 	Nature     Nature         `json:"nature"`
+	Web        Web            `json:"web"`
 }
 
 type Store struct {
@@ -126,6 +129,7 @@ func (s *Store) Snapshot() Snapshot {
 		},
 		Photos:  copySettings(s.p.Photos),
 		Nature:  s.p.Nature,
+		Web:     s.p.Web,
 		Weather: s.weather,
 	}
 	if o := s.p.Override; o != nil {
